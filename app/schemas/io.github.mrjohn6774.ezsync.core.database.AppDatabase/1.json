@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "0c90ad63faead44b6a3985d1f32be40e",
+    "identityHash": "32773bdad3d7080205a8f9aabe1bafbc",
     "entities": [
       {
         "tableName": "card_profile",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `displayName` TEXT NOT NULL, `ssid` TEXT NOT NULL, `bssid` TEXT, `host` TEXT NOT NULL, `port` INTEGER NOT NULL, `protocolType` TEXT NOT NULL, `connectMethod` TEXT NOT NULL, `syncMode` TEXT NOT NULL, `initialPolicy` TEXT, `folderOrganization` TEXT NOT NULL, `lastConnectedAt` INTEGER, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `displayName` TEXT NOT NULL, `ssid` TEXT NOT NULL, `bssid` TEXT, `host` TEXT NOT NULL, `port` INTEGER NOT NULL, `protocolType` TEXT NOT NULL, `connectMethod` TEXT NOT NULL, `syncMode` TEXT NOT NULL, `initialPolicy` TEXT, `folderOrganization` TEXT NOT NULL, `baselineAt` INTEGER, `lastConnectedAt` INTEGER, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -71,6 +71,11 @@
             "columnName": "folderOrganization",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "baselineAt",
+            "columnName": "baselineAt",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "lastConnectedAt",
@@ -607,7 +612,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0c90ad63faead44b6a3985d1f32be40e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '32773bdad3d7080205a8f9aabe1bafbc')"
     ]
   }
 }

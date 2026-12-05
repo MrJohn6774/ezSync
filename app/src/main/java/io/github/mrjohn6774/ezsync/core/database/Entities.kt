@@ -29,6 +29,8 @@ data class CardProfile(
     /** Null until the user picks a policy on first connection (FR-05). */
     val initialPolicy: InitialPolicy? = null,
     val folderOrganization: FolderOrganization = FolderOrganization.PROFILE_CAPTURE_DATE,
+    /** When the "only new photos" snapshot was taken; null = not yet taken. */
+    val baselineAt: Long? = null,
     val lastConnectedAt: Long? = null,
     val createdAt: Long,
 )
