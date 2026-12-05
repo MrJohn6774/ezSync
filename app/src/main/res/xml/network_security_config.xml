@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ezSync only talks to the Wi-Fi SD card's embedded HTTP server, which has no TLS and whose
+  address is user-configurable (hostname or IP). Cleartext therefore cannot be limited to a fixed
+  domain list here. Enforcement happens in the networking layer instead: every request goes
+  through CardHttpClientFactory, which binds to the card's Network, rejects any host other than
+  the configured card host, disables redirects and proxies. No other code performs network I/O.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
