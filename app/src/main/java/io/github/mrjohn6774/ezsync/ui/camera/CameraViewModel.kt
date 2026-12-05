@@ -1,0 +1,250 @@
+package io.github.mrjohn6774.ezsync.ui.camera
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.mrjohn6774.ezsync.AppContainer
+import io.github.mrjohn6774.ezsync.core.database.CardProfile
+import io.github.mrjohn6774.ezsync.core.model.CardCapabilities
+import io.github.mrjohn6774.ezsync.core.model.FileKind
+import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
+import io.github.mrjohn6774.ezsync.core.model.RemoteEntry
+import io.github.mrjohn6774.ezsync.core.model.SyncMode
+import io.github.mrjohn6774.ezsync.core.network.ConnectionState
+import io.github.mrjohn6774.ezsync.core.sync.EngineStatus
+import io.github.mrjohn6774.ezsync.core.sync.RemoteIdentity
+import io.github.mrjohn6774.ezsync.service.SyncService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.IOException
+
+enum class TypeFilter(val label: String) {
+    ALL("All"), JPEG("JPEG"), RAW("RAW"), VIDEO("Video"), NEW("Not imported"), IMPORTED("Imported")
+}
+
+enum class SortOrder(val label: String) {
+    DATE_DESC("Newest first"), DATE_ASC("Oldest first"), NAME("Name"), SIZE("Largest first")
+}
+
+enum class RemoteStatus { NONE, QUEUED, IMPORTED }
+
+data class RemoteItem(val entry: RemoteEntry, val status: RemoteStatus, val thumbnailUrl: String?)
+
+data class CameraUiState(
+    val profile: CardProfile? = null,
+    val connection: ConnectionState = ConnectionState.Disconnected,
+    val engine: EngineStatus = EngineStatus(),
+    val capabilities: CardCapabilities? = null,
+    val path: String? = null,
+    val items: List<RemoteItem> = emptyList(),
+    val totalInFolder: Int = 0,
+    val eligibleCount: Int = 0,
+    val loading: Boolean = false,
+    val error: String? = null,
+    val selection: Set<String> = emptySet(),
+    val filter: TypeFilter = TypeFilter.ALL,
+    val sort: SortOrder = SortOrder.DATE_DESC,
+    val grid: Boolean = true,
+    val askPolicy: Boolean = false,
+    val message: String? = null,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CameraViewModel(private val c: AppContainer) : ViewModel() {
+    private val path = MutableStateFlow<String?>(null)
+    private val listing = MutableStateFlow<List<RemoteEntry>>(emptyList())
+    private val ui = MutableStateFlow(CameraUiState())
+
+    private val identities = c.activeProfile.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(emptySet<String>() to emptySet())
+        else combine(c.db.importedFiles().observeIdentities(id), c.db.tasks().observeOpenIdentities(id)) { a, b -> a.toSet() to b.toSet() }
+    }
+
+    val state: StateFlow<CameraUiState> = combine(
+        ui, listing, c.activeProfile, c.connection.state, c.engine.status,
+    ) { u, entries, profile, conn, engine -> Snapshot(u, entries, profile, conn, engine) }
+        .combine(identities) { s, (imported, open) -> build(s, imported, open) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CameraUiState())
+
+    private data class Snapshot(val u: CameraUiState, val entries: List<RemoteEntry>, val profile: CardProfile?, val conn: ConnectionState, val engine: EngineStatus)
+
+    private fun build(s: Snapshot, imported: Set<String>, open: Set<String>): CameraUiState {
+        val card = (s.conn as? ConnectionState.Connected)?.card
+        val profileId = s.profile?.id
+        fun statusOf(e: RemoteEntry): RemoteStatus {
+            if (e.isDirectory || profileId == null) return RemoteStatus.NONE
+            val id = RemoteIdentity.of(profileId, e)
+            return when (id) {
+                in imported -> RemoteStatus.IMPORTED
+                in open -> RemoteStatus.QUEUED
+                else -> RemoteStatus.NONE
+            }
+        }
+        val all = s.entries.map { RemoteItem(it, statusOf(it), if (it.kind == FileKind.JPEG) card?.client?.thumbnailUrl(it) else null) }
+        val filtered = all.filter { item ->
+            val e = item.entry
+            e.isDirectory || when (s.u.filter) {
+                TypeFilter.ALL -> e.kind != FileKind.OTHER
+                TypeFilter.JPEG -> e.kind == FileKind.JPEG
+                TypeFilter.RAW -> e.kind == FileKind.RAW
+                TypeFilter.VIDEO -> e.kind == FileKind.VIDEO
+                TypeFilter.NEW -> item.status != RemoteStatus.IMPORTED && e.kind != FileKind.OTHER
+                TypeFilter.IMPORTED -> item.status == RemoteStatus.IMPORTED
+            }
+        }
+        val sorted = filtered.sortedWith(
+            compareBy<RemoteItem> { !it.entry.isDirectory }.then(
+                when (s.u.sort) {
+                    SortOrder.DATE_DESC -> compareByDescending<RemoteItem> { it.entry.modifiedAt ?: 0 }.thenByDescending { it.entry.name }
+                    SortOrder.DATE_ASC -> compareBy<RemoteItem> { it.entry.modifiedAt ?: 0 }.thenBy { it.entry.name }
+                    SortOrder.NAME -> compareBy { it.entry.name.lowercase() }
+                    SortOrder.SIZE -> compareByDescending { it.entry.sizeBytes ?: 0 }
+                },
+            ),
+        )
+        val mode = s.profile?.syncMode?.takeIf { it != SyncMode.MANUAL } ?: SyncMode.JPEG_ONLY
+        return s.u.copy(
+            profile = s.profile, connection = s.conn, engine = s.engine, capabilities = card?.capabilities,
+            path = path.value, items = sorted, totalInFolder = s.entries.count { !it.isDirectory },
+            eligibleCount = all.count { !it.entry.isDirectory && mode.accepts(it.entry.kind) && it.status == RemoteStatus.NONE },
+        )
+    }
+
+    init {
+        // On (re)connection: open the newest camera folder and ask the first-connection question.
+        viewModelScope.launch {
+            c.connection.state.map { it is ConnectionState.Connected }.distinctUntilChanged().collect { connected ->
+                if (!connected) return@collect
+                val card = c.connection.activeCard.value ?: return@collect
+                if (card.profile.initialPolicy == null) ui.update { it.copy(askPolicy = true) }
+                if (path.value == null) {
+                    val newest = runCatching { card.client.listCameraFolders().maxByOrNull { it.path }?.path }.getOrNull()
+                    path.value = newest ?: ""
+                }
+                load()
+            }
+        }
+        // Refresh the folder after each automatic import so new captures show up.
+        viewModelScope.launch {
+            c.engine.imports.collect { load(quiet = true) }
+        }
+    }
+
+    fun load(quiet: Boolean = false) {
+        val card = c.connection.activeCard.value ?: return
+        viewModelScope.launch {
+            if (!quiet) ui.update { it.copy(loading = true, error = null) }
+            try {
+                val l = card.client.listDirectory(path.value?.ifEmpty { null })
+                listing.value = l.entries
+                l.parseWarnings.forEach { c.log.warn("Parser", it) }
+                ui.update { it.copy(loading = false, error = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                ui.update { it.copy(loading = false, error = "Couldn't read the card: ${e.message}") }
+                c.connection.reportFailure("browse: ${e.message}")
+            }
+        }
+    }
+
+    fun open(entry: RemoteEntry) {
+        if (!entry.isDirectory) return
+        path.value = entry.path
+        ui.update { it.copy(selection = emptySet()) }
+        listing.value = emptyList()
+        load()
+    }
+
+    fun navigateTo(p: String) {
+        path.value = p
+        ui.update { it.copy(selection = emptySet()) }
+        listing.value = emptyList()
+        load()
+    }
+
+    fun connect() = viewModelScope.launch {
+        val profile = state.value.profile ?: return@launch
+        path.value = null
+        listing.value = emptyList()
+        c.connection.connect(profile)
+    }
+
+    fun disconnect() {
+        SyncService.stop(c.app)
+        c.engine.stop()
+        c.connection.disconnect()
+        listing.value = emptyList()
+        path.value = null
+    }
+
+    fun toggleSelect(entry: RemoteEntry) {
+        if (entry.isDirectory) return
+        ui.update { u -> u.copy(selection = if (entry.path in u.selection) u.selection - entry.path else u.selection + entry.path) }
+    }
+
+    fun selectAllVisible() = ui.update { u -> u.copy(selection = state.value.items.filterNot { it.entry.isDirectory }.map { it.entry.path }.toSet()) }
+    fun clearSelection() = ui.update { it.copy(selection = emptySet()) }
+    fun setFilter(f: TypeFilter) = ui.update { it.copy(filter = f) }
+    fun setSort(s: SortOrder) = ui.update { it.copy(sort = s) }
+    fun toggleGrid() = ui.update { it.copy(grid = !it.grid) }
+    fun consumeMessage() = ui.update { it.copy(message = null) }
+
+    fun importSelected() {
+        val sel = state.value.selection
+        enqueue(listing.value.filter { it.path in sel })
+        clearSelection()
+    }
+
+    fun importAllEligible() {
+        val mode = state.value.profile?.syncMode?.takeIf { it != SyncMode.MANUAL } ?: SyncMode.JPEG_ONLY
+        enqueue(state.value.items.filter { !it.entry.isDirectory && it.status == RemoteStatus.NONE && mode.accepts(it.entry.kind) }.map { it.entry })
+    }
+
+    private fun enqueue(entries: List<RemoteEntry>) = viewModelScope.launch {
+        val profile = state.value.profile ?: return@launch
+        val added = c.processor.enqueue(profile, entries, manual = true)
+        ui.update { it.copy(message = if (added == 0) "Nothing new to import" else "Queued $added file(s)") }
+        if (added > 0) {
+            SyncService.start(c.app, auto = false)
+            c.engine.nudge()
+        }
+    }
+
+    fun startAutoSync() {
+        if (state.value.profile?.initialPolicy == null) {
+            ui.update { it.copy(askPolicy = true) }
+            return
+        }
+        SyncService.start(c.app, auto = true)
+    }
+
+    fun stopAutoSync() {
+        SyncService.stop(c.app)
+        c.engine.stop()
+    }
+
+    fun choosePolicy(policy: InitialPolicy?) = viewModelScope.launch {
+        ui.update { it.copy(askPolicy = false) }
+        if (policy == null) return@launch
+        val profile = state.value.profile ?: return@launch
+        val updated = profile.copy(
+            initialPolicy = policy,
+            syncMode = if (policy == InitialPolicy.BROWSE_ONLY) profile.syncMode else profile.syncMode.takeIf { it != SyncMode.MANUAL } ?: SyncMode.JPEG_ONLY,
+            baselineAt = null,
+        )
+        c.db.baseline().clear(profile.id)
+        c.db.profiles().upsert(updated)
+        if (policy != InitialPolicy.BROWSE_ONLY) SyncService.start(c.app, auto = true)
+    }
+}
