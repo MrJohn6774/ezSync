@@ -1,0 +1,67 @@
+# Hardware testing
+
+Only results that were actually observed are marked as passed. Everything else is
+**Not yet performed**.
+
+## Setup
+
+| | |
+|---|---|
+| Camera | Nikon D810, ez Share card in the SD slot (CF slot empty) |
+| Card firmware | `LZ1801EDPG:1.0.0:2016-03-19:72` (directory + photo-gallery interfaces) |
+| Phone | ASUS ROG Phone 3, Android 12, stock firmware |
+| App | debug build 0.1.0 (`io.github.mrjohn6774.ezsync.debug`) |
+| Date | 2026-12-06 |
+
+The phone's main Wi-Fi was joined to `NIKON_D810`. A first attempt used the phone's secondary
+(dual-band) Wi-Fi. `adb shell` tools could not use that network, so protocol probing was done with
+the main Wi-Fi on the card. The app binds to the card's `Network` object regardless.
+
+## Results, 2026-12-06
+
+| # | Scenario (spec §16) | Result |
+|---|---|---|
+| — | Connect without the official app (Automatic method, saved profile) | **Passed.** Detected the directory adapter. |
+| — | Browse `DCIM/102ND810`, JPEG thumbnails from `/thumbnail` | **Passed** |
+| — | Manual import of `_CYH5716.JPG` (18.2 MB) into MediaStore | **Passed.** SHA-256 identical to a direct card download. Stored in `Pictures/ezSync/Nikon-D810/2026-12-06/`, `is_pending=0`, and visible in the in-app gallery. |
+| — | Start/stop auto-sync: foreground service, notification, wake lock released on stop | **Passed** |
+| — | Live screen shows the latest import with EXIF (shutter, aperture, ISO, focal length, EV) | **Passed** |
+| 1 | Single-shot JPEG capture | Not yet performed |
+| 2 | RAW + JPEG capture | Not yet performed |
+| 3 | JPEG-only automatic synchronization | Not yet performed |
+| 4 | RAW files remain untouched on the card | Not yet performed. ezSync has no delete or write endpoints. |
+| 5 | Multiple photographs captured rapidly | Not yet performed |
+| 6 | Camera entering standby | Not yet performed |
+| 7 | Camera power cycling | Not yet performed |
+| 8 | Wi-Fi disconnection during transfer | Not yet performed |
+| 9 | Android screen turning off | Not yet performed |
+| 10 | Application minimized during transfer | Not yet performed |
+| 11 | Mobile data enabled concurrently | Not yet performed |
+| 12 | Card formatting and filename reuse | Not yet performed |
+| 13 | Large JPEG files | Partly. An 18.2 MB JPEG Fine imported manually. |
+| 14 | Card with at least 1,000 photographs | Not yet performed |
+| — | GrapheneOS | Not yet performed (no device) |
+
+## Observations
+
+* **Bug found and fixed.** Reading a listing from a ViewModel threw
+  `NetworkOnMainThreadException` (fixed in `fix: run card HTTP reads on the IO dispatcher`).
+* **Camera clock vs MediaStore "date taken".** The D810 writes `DateTimeOriginal` with no
+  time-zone offset. When an item is published, MediaProvider re-scans it and guesses the offset
+  from the file's modification time, which replaces the `DATE_TAKEN` value ezSync set. During this
+  test the camera clock read 05:37 while the phone read about 03:20 SGT, so `DATE_TAKEN` came out as
+  03:22 local. The folder date (from EXIF) and the file bytes were correct. With the camera clock
+  set to the phone's time, the guess is correct. Setting the camera's time zone and clock is
+  recommended.
+* Android flags the card network as a captive portal, because `GET /` redirects to a welcome page.
+  This does not affect ezSync.
+* Throughput is about 1.1 MB/s, so a D810 JPEG Fine takes about 16 s.
+
+## How to run the remaining scenarios
+
+1. Settings → profile: sync mode **JPEG only**, initial policy **Only new photos**.
+2. Camera tab → Connect → **Start auto-sync**.
+3. Shoot. A new JPEG should be queued within two polling cycles (default poll 5 s, settle 2 s)
+   once the camera has finished writing it. It should then appear in Transfers and Live.
+4. Record pass/fail and anything unexpected in this file. Settings → Diagnostics → Share
+   produces a report without the Wi-Fi password.
