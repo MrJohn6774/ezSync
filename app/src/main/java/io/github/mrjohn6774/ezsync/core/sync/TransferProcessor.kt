@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.core.sync
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -75,7 +76,7 @@ class TransferProcessor(
             val identity = RemoteIdentity.of(profile.id, entry)
             val imported = db.importedFiles().byIdentity(profile.id, identity)
             // Already imported: only a manual request may re-download it, and only if the local copy is gone.
-            if (imported != null && !(manual && (imported.localDeleted || !publisher.exists(Uri.parse(imported.localUri))))) continue
+            if (imported != null && !(manual && (imported.localDeleted || !publisher.exists(imported.localUri.toUri())))) continue
 
             val remote = upsertRemote(profile.id, entry, identity, now)
             val existing = db.tasks().byRemoteFile(remote.id)
@@ -120,7 +121,7 @@ class TransferProcessor(
     suspend fun recoverInterrupted() {
         val now = System.currentTimeMillis()
         for (t in db.tasks().inFlight()) {
-            t.temporaryLocation?.let { publisher.delete(Uri.parse(it)) }
+            t.temporaryLocation?.let { publisher.delete(it.toUri()) }
             db.tasks().upsert(t.copy(status = DownloadStatus.INTERRUPTED, temporaryLocation = null,
                 bytesDownloaded = 0, errorMessage = "Interrupted (app stopped)", updatedAt = now))
             log.warn(TAG, "Recovered interrupted task ${t.id}")

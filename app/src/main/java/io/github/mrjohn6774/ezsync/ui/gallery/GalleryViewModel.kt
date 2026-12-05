@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.gallery
 
+import androidx.core.net.toUri
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -62,7 +63,7 @@ class GalleryViewModel(private val c: AppContainer) : ViewModel() {
     fun setGroupBy(g: GroupBy) { groupBy.value = g }
     fun consumeMessage() { message.value = null }
 
-    suspend fun exists(file: ImportedFile): Boolean = withContext(Dispatchers.IO) { c.publisher.exists(Uri.parse(file.localUri)) }
+    suspend fun exists(file: ImportedFile): Boolean = withContext(Dispatchers.IO) { c.publisher.exists(file.localUri.toUri()) }
 
     /**
      * Deletes the local copy only (FR-09); the card is never touched. Returns false when Android
@@ -70,7 +71,7 @@ class GalleryViewModel(private val c: AppContainer) : ViewModel() {
      */
     suspend fun deleteLocal(file: ImportedFile): Boolean = withContext(Dispatchers.IO) {
         try {
-            c.app.contentResolver.delete(Uri.parse(file.localUri), null, null)
+            c.app.contentResolver.delete(file.localUri.toUri(), null, null)
             c.db.importedFiles().markLocalDeleted(file.id)
             true
         } catch (_: SecurityException) {

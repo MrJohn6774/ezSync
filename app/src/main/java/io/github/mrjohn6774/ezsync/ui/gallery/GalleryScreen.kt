@@ -111,7 +111,7 @@ fun GalleryScreen(vm: GalleryViewModel) {
                 }
             }
             if (s.all.isEmpty()) {
-                EmptyState(Icons.Default.PhotoLibrary, "No imported photos yet", "Photos you import from the card appear here, even when the camera is off.")
+                EmptyState(Icons.Default.PhotoLibrary, "No imported photos yet", body = "Photos you import from the card appear here, even when the camera is off.")
             } else {
                 val index = remember(s.all) { s.all.withIndex().associate { it.value.id to it.index } }
                 LazyVerticalGrid(

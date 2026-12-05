@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.core.settings
 
+import androidx.core.content.edit
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -30,13 +31,13 @@ class CredentialStore(context: Context) {
 
     fun setPassword(profileId: String, password: String?) {
         if (password.isNullOrEmpty()) {
-            prefs.edit().remove(key(profileId)).apply()
+            prefs.edit { remove(key(profileId)) }
             return
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val out = cipher.iv + cipher.doFinal(password.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key(profileId), Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+        prefs.edit { putString(key(profileId), Base64.encodeToString(out, Base64.NO_WRAP)) }
     }
 
     fun hasPassword(profileId: String) = prefs.contains(key(profileId))

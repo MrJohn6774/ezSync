@@ -163,7 +163,7 @@ fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit) {
                     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
                     PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
                         if (s.items.isEmpty() && !s.loading) {
-                            EmptyState(Icons.Default.Image, "Nothing here", if (s.totalInFolder > 0) "No files match this filter." else "This folder is empty.")
+                            EmptyState(Icons.Default.Image, "Nothing here", body = if (s.totalInFolder > 0) "No files match this filter." else "This folder is empty.")
                         } else if (s.grid) {
                             RemoteGrid(s, vm)
                         } else {

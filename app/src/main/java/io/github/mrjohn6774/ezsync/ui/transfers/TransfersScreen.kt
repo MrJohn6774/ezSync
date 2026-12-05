@@ -114,7 +114,7 @@ fun TransfersScreen(vm: TransfersViewModel) {
     }) { padding ->
         val empty = s.active.isEmpty() && s.queued.isEmpty() && s.failed.isEmpty() && s.history.isEmpty()
         if (empty) {
-            EmptyState(Icons.Default.SwapVert, "No transfers", "Imports appear here while they download.", Modifier.padding(padding))
+            EmptyState(Icons.Default.SwapVert, "No transfers", Modifier.padding(padding), body = "Imports appear here while they download.")
             return@Scaffold
         }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {

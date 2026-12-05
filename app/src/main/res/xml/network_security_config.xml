@@ -6,8 +6,8 @@
   through CardHttpClientFactory, which binds to the card's Network, rejects any host other than
   the configured card host, disables redirects and proxies. No other code performs network I/O.
 -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

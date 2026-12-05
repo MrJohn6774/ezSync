@@ -65,7 +65,7 @@ fun StatusPill(conn: ConnectionState, engine: EngineStatus, modifier: Modifier =
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, body: String? = null, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) {
+fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, body: String? = null, action: @Composable (() -> Unit)? = null) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
