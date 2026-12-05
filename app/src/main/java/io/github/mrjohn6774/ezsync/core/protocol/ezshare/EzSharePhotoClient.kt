@@ -1,5 +1,7 @@
 package io.github.mrjohn6774.ezsync.core.protocol.ezshare
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import io.github.mrjohn6774.ezsync.core.model.CardCapabilities
 import io.github.mrjohn6774.ezsync.core.model.DirectoryListing
 import io.github.mrjohn6774.ezsync.core.model.ProtocolType
@@ -36,27 +38,27 @@ class EzSharePhotoClient(
 
     override fun getCapabilities() = capabilities
 
-    override suspend fun probe(): ProbeResult {
+    override suspend fun probe(): ProbeResult = withContext(Dispatchers.IO) {
         val page = fetchPage(baseUrl.newBuilder().encodedPath("/photo").build())
         val notes = listOf(
             "Photo gallery: current folder ${page.currentFolder}, ${page.folders.size} folders, ${page.files.size} files on first page",
         )
         capabilities = capabilities.copy(pagination = page.pageLinks.isNotEmpty())
-        return ProbeResult(protocol, capabilities, null, notes)
+        return@withContext ProbeResult(protocol, capabilities, null, notes)
     }
 
-    override suspend fun listDirectory(path: String?): DirectoryListing {
+    override suspend fun listDirectory(path: String?): DirectoryListing = withContext(Dispatchers.IO) {
         val segments = path.orEmpty().split('/').filter { it.isNotEmpty() }
-        return when {
+        return@withContext when {
             segments.isEmpty() -> DirectoryListing("", listOf(dir("DCIM")))
             segments.size == 1 -> DirectoryListing(path!!, listCameraFolders())
             else -> DirectoryListing(path!!, listFolder(segments.last()))
         }
     }
 
-    override suspend fun listCameraFolders(): List<RemoteEntry> {
+    override suspend fun listCameraFolders(): List<RemoteEntry> = withContext(Dispatchers.IO) {
         val page = fetchPage(baseUrl.newBuilder().encodedPath("/photo").build())
-        return page.folders.map { dir("DCIM/$it") }
+        return@withContext page.folders.map { dir("DCIM/$it") }
     }
 
     private suspend fun listFolder(folder: String): List<RemoteEntry> {
@@ -87,7 +89,7 @@ class EzSharePhotoClient(
 
     override fun thumbnailUrl(file: RemoteEntry): String? = file.thumbnailUrl
 
-    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response {
+    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(file.url).get()
         if (rangeStart > 0) builder.header("Range", "bytes=$rangeStart-")
         val response = http.newCall(builder.build()).await()
@@ -95,7 +97,7 @@ class EzSharePhotoClient(
             response.close()
             throw CardHttpException(response.code, file.url)
         }
-        return response
+        return@withContext response
     }
 
     override fun close() = Unit

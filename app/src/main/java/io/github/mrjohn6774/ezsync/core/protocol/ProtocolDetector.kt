@@ -1,5 +1,7 @@
 package io.github.mrjohn6774.ezsync.core.protocol
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import io.github.mrjohn6774.ezsync.core.model.ProtocolType
 import io.github.mrjohn6774.ezsync.core.network.await
 import io.github.mrjohn6774.ezsync.core.protocol.ezshare.EzShareDirectoryClient
@@ -24,7 +26,7 @@ sealed interface DetectionResult {
 class ProtocolDetector(private val http: OkHttpClient, private val baseUrl: HttpUrl) {
 
     /** @throws IOException when the card's HTTP server cannot be reached at all. */
-    suspend fun detect(preferred: ProtocolType = ProtocolType.AUTO): DetectionResult {
+    suspend fun detect(preferred: ProtocolType = ProtocolType.AUTO): DetectionResult = withContext(Dispatchers.IO) {
         // 1. Reachability. Any HTTP status proves the server is up.
         http.newCall(Request.Builder().url(baseUrl).get().build()).await().close()
 
@@ -40,7 +42,7 @@ class ProtocolDetector(private val http: OkHttpClient, private val baseUrl: Http
                 else -> continue
             }
             try {
-                return DetectionResult.Supported(client, client.probe())
+                return@withContext DetectionResult.Supported(client, client.probe())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UnrecognizedResponseException) {
@@ -49,6 +51,6 @@ class ProtocolDetector(private val http: OkHttpClient, private val baseUrl: Http
                 attempts += "$type: HTTP ${e.code}"
             }
         }
-        return DetectionResult.Unsupported(attempts)
+        DetectionResult.Unsupported(attempts)
     }
 }

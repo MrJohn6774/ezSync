@@ -1,5 +1,7 @@
 package io.github.mrjohn6774.ezsync.core.protocol.ezshare
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import io.github.mrjohn6774.ezsync.core.model.CardCapabilities
 import io.github.mrjohn6774.ezsync.core.model.DirectoryListing
 import io.github.mrjohn6774.ezsync.core.model.ProtocolType
@@ -39,7 +41,7 @@ class EzShareDirectoryClient(
 
     override fun getCapabilities() = capabilities
 
-    override suspend fun probe(): ProbeResult {
+    override suspend fun probe(): ProbeResult = withContext(Dispatchers.IO) {
         val root = listDirectory(null) // throws UnrecognizedResponseException if not a listing
         val notes = mutableListOf("Root listing: ${root.entries.size} entries")
         val hasDcim = root.entries.any { it.isDirectory && it.path.equals("DCIM", ignoreCase = true) }
@@ -56,23 +58,23 @@ class EzShareDirectoryClient(
         }.getOrNull()
 
         capabilities = capabilities.copy(thumbnails = thumbs)
-        return ProbeResult(protocol, capabilities, version, notes)
+        return@withContext ProbeResult(protocol, capabilities, version, notes)
     }
 
-    override suspend fun listDirectory(path: String?): DirectoryListing {
+    override suspend fun listDirectory(path: String?): DirectoryListing = withContext(Dispatchers.IO) {
         val url = baseUrl.newBuilder()
             .encodedPath("/dir")
             .encodedQuery("dir=" + CardPaths.toEncodedDosQuery(path))
             .build()
         val html = get(url).readPage()
-        return EzShareDirectoryParser.parse(html, url, path.orEmpty())
+        return@withContext EzShareDirectoryParser.parse(html, url, path.orEmpty())
     }
 
-    override suspend fun listCameraFolders(): List<RemoteEntry> {
+    override suspend fun listCameraFolders(): List<RemoteEntry> = withContext(Dispatchers.IO) {
         val root = listDirectory(null)
         val dcim = root.entries.firstOrNull { it.isDirectory && it.path.equals("DCIM", ignoreCase = true) }
-            ?: return emptyList()
-        return listDirectory(dcim.path).entries.filter { it.isDirectory }
+            ?: return@withContext emptyList()
+        return@withContext listDirectory(dcim.path).entries.filter { it.isDirectory }
     }
 
     override fun thumbnailUrl(file: RemoteEntry): String? {
@@ -86,7 +88,7 @@ class EzShareDirectoryClient(
             .build().toString()
     }
 
-    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response {
+    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(file.url).get()
         if (rangeStart > 0) builder.header("Range", "bytes=$rangeStart-")
         val response = http.newCall(builder.build()).await()
@@ -94,7 +96,7 @@ class EzShareDirectoryClient(
             response.close()
             throw CardHttpException(response.code, file.url)
         }
-        return response
+        return@withContext response
     }
 
     override fun close() = Unit

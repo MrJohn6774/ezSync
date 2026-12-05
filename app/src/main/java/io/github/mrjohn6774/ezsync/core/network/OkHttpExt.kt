@@ -1,5 +1,7 @@
 package io.github.mrjohn6774.ezsync.core.network
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -29,11 +31,11 @@ const val MAX_PAGE_BYTES = 4L * 1024 * 1024
  * Reads a text body. ez Share pages declare gb2312 but contain only ASCII and UTF-8 file names;
  * decoding as UTF-8 keeps both intact.
  */
-fun Response.readPage(charset: Charset = Charsets.UTF_8): String = use { r ->
+suspend fun Response.readPage(charset: Charset = Charsets.UTF_8): String = withContext(Dispatchers.IO) { use { r ->
     val source = r.body.source()
     // request() buffers until N bytes or EOF; true means the page is larger than allowed.
     if (source.request(MAX_PAGE_BYTES + 1)) {
         throw IOException("Card page exceeds ${MAX_PAGE_BYTES / 1024} KiB")
     }
     String(source.buffer.readByteArray(), charset)
-}
+} }
