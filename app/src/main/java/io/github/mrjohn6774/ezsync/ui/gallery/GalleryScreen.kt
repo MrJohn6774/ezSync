@@ -88,6 +88,12 @@ fun GalleryScreen(vm: GalleryViewModel) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() } }
 
+    // The last photo was deleted (here or in another app) while the viewer was open: close it, so
+    // it doesn't pop open again when the next photo is imported.
+    if (viewerIndex != null && s.loaded && s.all.isEmpty()) {
+        LaunchedEffect(Unit) { viewerIndex = null }
+    }
+
     viewerIndex?.let { start ->
         if (s.all.isNotEmpty()) {
             BackHandler { viewerIndex = null }
@@ -150,7 +156,10 @@ private fun Viewer(files: List<ImportedFile>, start: Int, vm: GalleryViewModel, 
     var zoomed by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val current = files.getOrNull(pager.currentPage) ?: return
+    // After a delete the list shrinks before the pager re-measures, so currentPage can point past
+    // the end for one frame. Clamp it rather than bailing out: returning early here would also stop
+    // the pager from being laid out, so it would never correct itself and the screen stayed blank.
+    val current = files[pager.currentPage.coerceIn(0, files.lastIndex)]
     val exists by produceState(true, current.id) { value = vm.exists(current) }
 
     val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->

@@ -35,6 +35,8 @@ data class GalleryUiState(
     val groupBy: GroupBy = GroupBy.DATE,
     val cardConnected: Boolean = false,
     val message: String? = null,
+    /** False until the database has delivered the first list (an empty list then means "no photos"). */
+    val loaded: Boolean = false,
 )
 
 class GalleryViewModel(private val c: AppContainer) : ViewModel() {
@@ -53,7 +55,7 @@ class GalleryViewModel(private val c: AppContainer) : ViewModel() {
                 .map { (d, list) -> GalleryGroup(io.github.mrjohn6774.ezsync.ui.common.Format.date(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()), list) }
             GroupBy.CAMERA -> visible.groupBy { names[it.cardProfileId] ?: "Unknown camera" }.map { (n, l) -> GalleryGroup(n, l) }
         }
-        GalleryUiState(visible, groups, profiles, cam, g, conn is ConnectionState.Connected, msg)
+        GalleryUiState(visible, groups, profiles, cam, g, conn is ConnectionState.Connected, msg, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GalleryUiState())
 
     private fun dateOf(f: ImportedFile): LocalDate =

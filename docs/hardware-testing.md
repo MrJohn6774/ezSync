@@ -75,6 +75,10 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   (and Manual sync mode) to "Only new photos" / "JPEG only", takes a fresh baseline and says so.
   `_CYH5719.JPG` predated the new baseline and was imported manually over the card Wi-Fi with
   LTE as the default network.
+* **Bug found and fixed: blank Gallery after deleting the last photo.** Deleting the oldest photo
+  in the viewer left the pager pointing past the end of the list. The viewer then returned
+  without drawing anything, so the pager never re-measured and the screen stayed blank. The page
+  is now clamped, and the viewer closes if no photos are left.
 * **Bug found and fixed: empty folder on connect (intermittent).** `activeCard` was derived from
   the connection state by a separate coroutine, so a screen reacting to "Connected" could read no
   card and skip loading. It reproduced right after reinstalling. The card is now set in the same
