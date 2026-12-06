@@ -110,7 +110,7 @@ fun CardPreview(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (item.status) {
-                RemoteStatus.IMPORTED -> {
+                RemoteStatus.IMPORTED, RemoteStatus.ON_PHONE_ONLY -> {
                     Text("On the phone", color = Color.White, modifier = Modifier.weight(1f))
                     Button(onClick = onOpenInGallery) { Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(6.dp)); Text("Open in Gallery") }
                 }

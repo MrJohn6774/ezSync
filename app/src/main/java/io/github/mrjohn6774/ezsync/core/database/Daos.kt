@@ -67,6 +67,16 @@ interface ImportedFileDao {
     @Query("SELECT remoteIdentity FROM imported_file WHERE cardProfileId = :profileId AND localDeleted = 1")
     fun observeDeletedIdentities(profileId: String): Flow<List<String>>
 
+    /** Files still on the phone, with the card path each came from. */
+    @Query(
+        """SELECT imported_file.*, remote_file.remotePath AS remotePath, remote_file.downloadUrl AS remoteDownloadUrl,
+            remote_file.sizeBytes AS remoteSizeBytes, remote_file.sizeExact AS remoteSizeExact,
+            remote_file.modifiedAt AS remoteModifiedAt
+        FROM imported_file JOIN remote_file ON remote_file.id = imported_file.remoteFileId
+        WHERE imported_file.cardProfileId = :profileId AND imported_file.localDeleted = 0""",
+    )
+    fun observeOnPhoneWithSource(profileId: String): Flow<List<ImportedWithSource>>
+
     @Query("SELECT * FROM imported_file WHERE cardProfileId = :profileId AND remoteIdentity = :identity")
     suspend fun byIdentity(profileId: String, identity: String): ImportedFile?
 

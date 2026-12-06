@@ -42,6 +42,9 @@ enum class EnginePhase(val label: String) {
     PAUSED("Queue paused"),
 }
 
+/** A folder as the engine just listed it (files and subfolders). */
+data class FolderListing(val path: String, val entries: List<RemoteEntry>)
+
 data class EngineStatus(
     val running: Boolean = false,
     val autoSync: Boolean = false,
@@ -77,6 +80,10 @@ class SyncEngine(
     private val _imports = MutableSharedFlow<ImportedFile>(extraBufferCapacity = 16)
     /** Emits each successfully imported file. */
     val imports: SharedFlow<ImportedFile> = _imports.asSharedFlow()
+
+    private val _listings = MutableSharedFlow<FolderListing>(extraBufferCapacity = 16)
+    /** Each folder listing taken by a scan, so screens can show the card's current contents without asking it again. */
+    val listings: SharedFlow<FolderListing> = _listings.asSharedFlow()
 
     private var job: Job? = null
     @Volatile private var autoSync = false
@@ -225,6 +232,7 @@ class SyncEngine(
         for (folder in toList) {
             val listing = card.client.listDirectory(folder)
             listing.parseWarnings.forEach { log.warn("Parser", "$folder: $it") }
+            _listings.tryEmit(FolderListing(folder, listing.entries))
             entries += listing.entries.filterNot { it.isDirectory }
         }
         val now = System.currentTimeMillis()

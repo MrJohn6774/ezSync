@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mrjohn6774.ezsync.AppContainer
 import io.github.mrjohn6774.ezsync.core.database.CardProfile
+import io.github.mrjohn6774.ezsync.core.database.ImportedWithSource
+import io.github.mrjohn6774.ezsync.core.protocol.CardPaths
 import io.github.mrjohn6774.ezsync.core.model.CardCapabilities
 import io.github.mrjohn6774.ezsync.core.model.FileKind
 import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
@@ -47,9 +49,19 @@ enum class RemoteStatus {
 
     /** Imported earlier, then deleted from the phone. Auto-sync won't fetch it again; manual import can. */
     DELETED_LOCALLY,
+
+    /** Imported, then deleted in the camera: only the phone has it now. Not a card file. */
+    ON_PHONE_ONLY,
 }
 
-data class RemoteItem(val entry: RemoteEntry, val status: RemoteStatus, val thumbnailUrl: String?)
+data class RemoteItem(
+    val entry: RemoteEntry,
+    val status: RemoteStatus,
+    val thumbnailUrl: String?,
+    /** For [RemoteStatus.ON_PHONE_ONLY]: the phone's copy, shown instead of a card thumbnail. */
+    val localUri: String? = null,
+    val localFileId: String? = null,
+)
 
 data class CameraUiState(
     val profile: CardProfile? = null,
@@ -77,7 +89,11 @@ data class CameraUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class CameraViewModel(private val c: AppContainer) : ViewModel() {
     private val path = MutableStateFlow<String?>(null)
-    private val listing = MutableStateFlow<List<RemoteEntry>>(emptyList())
+
+    /** The card's files in [path]; null until that folder has been listed (so "missing" means deleted, not "not loaded"). */
+    private data class Listed(val path: String?, val entries: List<RemoteEntry>)
+
+    private val listing = MutableStateFlow(Listed(null, emptyList()))
     private val ui = MutableStateFlow(CameraUiState())
 
     private data class Known(val onPhone: Set<String>, val deleted: Set<String>, val open: Set<String>)
@@ -91,15 +107,22 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         ) { all, deleted, open -> deleted.toSet().let { d -> Known(all.toSet() - d, d, open.toSet()) } }
     }
 
+    private val onPhone = c.activeProfile.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else c.db.importedFiles().observeOnPhoneWithSource(id)
+    }
+
     val state: StateFlow<CameraUiState> = combine(
         ui, listing, c.activeProfile, c.connection.state, c.engine.status,
-    ) { u, entries, profile, conn, engine -> Snapshot(u, entries, profile, conn, engine) }
-        .combine(identities) { s, known -> build(s, known) }
+    ) { u, listed, profile, conn, engine -> Snapshot(u, listed, profile, conn, engine) }
+        .combine(identities) { s, known -> s to known }
+        .combine(onPhone) { (s, known), phone -> build(s, known, phone) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CameraUiState())
 
-    private data class Snapshot(val u: CameraUiState, val entries: List<RemoteEntry>, val profile: CardProfile?, val conn: ConnectionState, val engine: EngineStatus)
+    private data class Snapshot(val u: CameraUiState, val listed: Listed, val profile: CardProfile?, val conn: ConnectionState, val engine: EngineStatus) {
+        val entries get() = listed.entries
+    }
 
-    private fun build(s: Snapshot, known: Known): CameraUiState {
+    private fun build(s: Snapshot, known: Known, phone: List<ImportedWithSource>): CameraUiState {
         val card = (s.conn as? ConnectionState.Connected)?.card
         val profileId = s.profile?.id
         fun statusOf(e: RemoteEntry): RemoteStatus {
@@ -113,15 +136,18 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
             }
         }
         val all = s.entries.map { RemoteItem(it, statusOf(it), if (it.kind == FileKind.JPEG) card?.client?.thumbnailUrl(it) else null) }
-        val filtered = all.filter { item ->
+        // Only once this folder's listing is in: before that, every imported photo would look deleted.
+        val phoneOnly = s.listed.path?.takeIf { card != null && it == path.value }
+            ?.let { folder -> phoneOnlyItems(folder, s.entries, phone) }.orEmpty()
+        val filtered = (all + phoneOnly).filter { item ->
             val e = item.entry
             e.isDirectory || when (s.u.filter) {
                 TypeFilter.ALL -> e.kind != FileKind.OTHER
                 TypeFilter.JPEG -> e.kind == FileKind.JPEG
                 TypeFilter.RAW -> e.kind == FileKind.RAW
                 TypeFilter.VIDEO -> e.kind == FileKind.VIDEO
-                TypeFilter.NEW -> item.status != RemoteStatus.IMPORTED && e.kind != FileKind.OTHER
-                TypeFilter.IMPORTED -> item.status == RemoteStatus.IMPORTED
+                TypeFilter.NEW -> item.status != RemoteStatus.IMPORTED && item.status != RemoteStatus.ON_PHONE_ONLY && e.kind != FileKind.OTHER
+                TypeFilter.IMPORTED -> item.status == RemoteStatus.IMPORTED || item.status == RemoteStatus.ON_PHONE_ONLY
             }
         }
         val sorted = filtered.sortedWith(
@@ -171,6 +197,21 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             c.engine.imports.collect { load(quiet = true) }
         }
+        // Auto-sync lists the card every poll: reuse those listings, so photos deleted in the
+        // camera leave this page without extra requests to the card.
+        viewModelScope.launch {
+            c.engine.listings.collect { l ->
+                val current = path.value?.takeIf { it.isNotEmpty() } ?: return@collect
+                if (CardPaths.normalize(l.path) == CardPaths.normalize(current)) setListing(Listed(current, l.entries))
+            }
+        }
+    }
+
+    /** New contents for the current folder; files that left the card also leave the selection. */
+    private fun setListing(l: Listed) {
+        listing.value = l
+        val paths = l.entries.mapTo(HashSet()) { it.path }
+        ui.update { u -> if (u.selection.all { it in paths }) u else u.copy(selection = u.selection.filterTo(HashSet()) { it in paths }) }
     }
 
     fun load(quiet: Boolean = false) {
@@ -178,8 +219,9 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             if (!quiet) ui.update { it.copy(loading = true, error = null) }
             try {
-                val l = card.client.listDirectory(path.value?.ifEmpty { null })
-                listing.value = l.entries
+                val requested = path.value
+                val l = card.client.listDirectory(requested?.ifEmpty { null })
+                if (requested == path.value) setListing(Listed(requested, l.entries)) // ignore a reply for a folder we left
                 c.log.info("Browse", "Listed '${l.path}': ${l.entries.size} entries")
                 l.parseWarnings.forEach { c.log.warn("Parser", it) }
                 ui.update { it.copy(loading = false, error = null) }
@@ -196,21 +238,21 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         if (!entry.isDirectory) return
         path.value = entry.path
         ui.update { it.copy(selection = emptySet()) }
-        listing.value = emptyList()
+        listing.value = Listed(null, emptyList())
         load()
     }
 
     fun navigateTo(p: String) {
         path.value = p
         ui.update { it.copy(selection = emptySet()) }
-        listing.value = emptyList()
+        listing.value = Listed(null, emptyList())
         load()
     }
 
     fun connect() = viewModelScope.launch {
         val profile = state.value.profile ?: return@launch
         path.value = null
-        listing.value = emptyList()
+        listing.value = Listed(null, emptyList())
         c.connection.connect(profile)
     }
 
@@ -218,16 +260,19 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         SyncService.stop(c.app)
         c.engine.stop()
         c.connection.disconnect()
-        listing.value = emptyList()
+        listing.value = Listed(null, emptyList())
         path.value = null
     }
 
     fun toggleSelect(entry: RemoteEntry) {
-        if (entry.isDirectory) return
+        // Only card files can be imported; photos deleted in the camera can't be selected.
+        if (entry.isDirectory || listing.value.entries.none { it.path == entry.path }) return
         ui.update { u -> u.copy(selection = if (entry.path in u.selection) u.selection - entry.path else u.selection + entry.path) }
     }
 
-    fun selectAllVisible() = ui.update { u -> u.copy(selection = state.value.items.filterNot { it.entry.isDirectory }.map { it.entry.path }.toSet()) }
+    fun selectAllVisible() = ui.update { u ->
+        u.copy(selection = state.value.items.filter { !it.entry.isDirectory && it.status != RemoteStatus.ON_PHONE_ONLY }.map { it.entry.path }.toSet())
+    }
     fun clearSelection() = ui.update { it.copy(selection = emptySet()) }
     fun setFilter(f: TypeFilter) = ui.update { it.copy(filter = f) }
     fun setSort(s: SortOrder) = ui.update { it.copy(sort = s) }
@@ -245,7 +290,11 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     /** Tap on a card file: photos on the phone open in the Gallery, anything else previews from the card. */
     fun tap(item: RemoteItem) {
         if (item.entry.isDirectory) return
-        if (item.status == RemoteStatus.IMPORTED) openInGallery(item.entry) else ui.update { it.copy(previewPath = item.entry.path) }
+        when {
+            item.status == RemoteStatus.ON_PHONE_ONLY -> item.localFileId?.let { _openInGallery.tryEmit(it) }
+            item.status == RemoteStatus.IMPORTED -> openInGallery(item.entry)
+            else -> ui.update { it.copy(previewPath = item.entry.path) }
+        }
     }
 
     fun closePreview() = ui.update { it.copy(previewPath = null) }
@@ -268,7 +317,7 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
 
     fun importSelected() {
         val sel = state.value.selection
-        enqueue(listing.value.filter { it.path in sel })
+        enqueue(listing.value.entries.filter { it.path in sel })
         clearSelection()
     }
 

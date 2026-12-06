@@ -89,6 +89,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mrjohn6774.ezsync.core.protocol.ThumbnailRotations
+import coil3.compose.AsyncImage
+import androidx.core.net.toUri
+import androidx.compose.material.icons.filled.PhoneAndroid
 import io.github.mrjohn6774.ezsync.core.model.FileKind
 import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
 import io.github.mrjohn6774.ezsync.core.network.ConnectionState
@@ -321,7 +324,7 @@ private fun RemoteGrid(s: CameraUiState, vm: CameraViewModel) {
                             onLongClick = { vm.toggleSelect(item.entry) },
                             onClickLabel = when {
                                 s.selection.isNotEmpty() -> "Toggle selection"
-                                item.status == RemoteStatus.IMPORTED -> "Open in Gallery"
+                                item.status == RemoteStatus.IMPORTED || item.status == RemoteStatus.ON_PHONE_ONLY -> "Open in Gallery"
                                 else -> "Preview from card"
                             },
                             onLongClickLabel = "Select",
@@ -361,7 +364,7 @@ private fun RemoteList(s: CameraUiState, vm: CameraViewModel) {
                             onLongClick = { vm.toggleSelect(item.entry) },
                             onClickLabel = when {
                                 s.selection.isNotEmpty() -> "Toggle selection"
-                                item.status == RemoteStatus.IMPORTED -> "Open in Gallery"
+                                item.status == RemoteStatus.IMPORTED || item.status == RemoteStatus.ON_PHONE_ONLY -> "Open in Gallery"
                                 else -> "Preview from card"
                             },
                             onLongClickLabel = "Select",
@@ -376,7 +379,9 @@ private fun RemoteList(s: CameraUiState, vm: CameraViewModel) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(item.entry.name, style = MaterialTheme.typography.bodyLarge)
-                        Text("${Format.bytes(item.entry.sizeBytes)} · ${Format.dateTime(item.entry.modifiedAt)}",
+                        Text(
+                            if (item.status == RemoteStatus.ON_PHONE_ONLY) "On phone · deleted from camera · ${Format.dateTime(item.entry.modifiedAt)}"
+                            else "${Format.bytes(item.entry.sizeBytes)} · ${Format.dateTime(item.entry.modifiedAt)}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     StatusBadge(item.status)
@@ -406,7 +411,10 @@ private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combine
 
 @Composable
 private fun Thumb(item: RemoteItem, rotations: ThumbnailRotations, modifier: Modifier) {
-    if (item.thumbnailUrl != null) {
+    if (item.localUri != null) {
+        // Deleted in the camera: show the phone's copy (Coil applies its EXIF orientation).
+        AsyncImage(model = item.localUri.toUri(), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    } else if (item.thumbnailUrl != null) {
         CardThumbnail(item, rotations, ContentScale.Crop, modifier)
     } else {
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -427,6 +435,9 @@ private fun StatusBadge(status: RemoteStatus, modifier: Modifier = Modifier) {
         RemoteStatus.QUEUED -> Icon(Icons.Default.Schedule, "Queued", modifier.size(20.dp).background(Color.White, CircleShape), tint = StatusColors.pending)
         // Grey, hollow tick: it was imported, but the phone no longer has it.
         RemoteStatus.DELETED_LOCALLY -> Icon(Icons.Outlined.CheckCircle, "Deleted from phone", modifier.size(20.dp).background(Color.White, CircleShape), tint = Color.Gray)
+        // Not a tick: the photo is no longer in sync with the camera, only the phone has it.
+        RemoteStatus.ON_PHONE_ONLY -> Icon(Icons.Default.PhoneAndroid, "On phone only, deleted from camera",
+            modifier.size(20.dp).background(Color.White, CircleShape).padding(2.dp), tint = StatusColors.phoneOnly)
         RemoteStatus.NONE -> Unit
     }
 }
@@ -436,6 +447,7 @@ private fun describe(item: RemoteItem): String {
         RemoteStatus.IMPORTED -> "imported"
         RemoteStatus.QUEUED -> "queued"
         RemoteStatus.DELETED_LOCALLY -> "imported earlier, deleted from phone"
+        RemoteStatus.ON_PHONE_ONLY -> "on phone only, deleted from camera"
         RemoteStatus.NONE -> "not imported"
     }
     return "${item.entry.name}, ${Format.bytes(item.entry.sizeBytes)}, ${Format.dateTime(item.entry.modifiedAt)}, $status"

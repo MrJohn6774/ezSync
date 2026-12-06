@@ -20,6 +20,8 @@ object StatusColors {
     val imported = Color(0xFF2E7D32)
     val pending = Color(0xFFF9A825)
     val failed = Color(0xFFC62828)
+    /** Imported, but deleted in the camera: on the phone only. */
+    val phoneOnly = Color(0xFF1565C0)
 }
 
 @Composable

@@ -80,6 +80,16 @@ data class ImportedFile(
     val localDeleted: Boolean = false,
 )
 
+/** An imported file with the card location it came from. */
+data class ImportedWithSource(
+    @Embedded val file: ImportedFile,
+    val remotePath: String,
+    val remoteDownloadUrl: String,
+    val remoteSizeBytes: Long?,
+    val remoteSizeExact: Boolean,
+    val remoteModifiedAt: Long?,
+)
+
 @Entity(
     tableName = "download_task",
     foreignKeys = [ForeignKey(RemoteFile::class, ["id"], ["remoteFileId"], onDelete = ForeignKey.CASCADE)],
