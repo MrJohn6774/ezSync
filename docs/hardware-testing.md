@@ -37,7 +37,7 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 | 8 | Wi-Fi disconnection during transfer | Not yet performed |
 | 9 | Android screen turning off | Not yet performed |
 | 10 | Application minimized during transfer | Not yet performed |
-| 11 | Mobile data enabled concurrently | Not yet performed |
+| 11 | Mobile data enabled concurrently | **Passed (connect and browse).** Main Wi-Fi on the card, dual Wi-Fi off, LTE as Android's default network, "Switch to mobile data automatically" and ASUS HyperFusion on. Connected via `wlan0`, listed folders and loaded JPEG thumbnails. No new JPEG was available to import (see observations). |
 | 12 | Card formatting and filename reuse | Not yet performed |
 | 13 | Large JPEG files | Partly. An 18.2 MB JPEG Fine imported manually. |
 | 14 | Card with at least 1,000 photographs | Not yet performed |
@@ -63,6 +63,13 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   03:22 local. The folder date (from EXIF) and the file bytes were correct. With the camera clock
   set to the phone's time, the guess is correct. Setting the camera's time zone and clock is
   recommended.
+* **Mobile data test (2026-12-06, ~09:00).** On the first connect, the browser stayed at the card
+  root and showed an empty folder. The card had answered the connection probe moments earlier,
+  and a manual refresh listed it correctly. Three fresh connects afterwards all opened
+  `DCIM/102ND810` normally. The camera-folder lookup used to swallow its error. It is now logged
+  (`Browse` tag), so the cause will be visible if it happens again.
+* Without the location permission (Android 12), the app can't read the SSID, even for the main Wi-Fi.
+  The card network is matched by its route to the card address and a TCP check instead.
 * Android flags the card network as a captive portal, because `GET /` redirects to a welcome page.
   This does not affect ezSync.
 * Throughput is about 1.1 MB/s, so a D810 JPEG Fine takes about 16 s.

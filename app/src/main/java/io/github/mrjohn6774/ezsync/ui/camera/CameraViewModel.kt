@@ -128,7 +128,9 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
                 val card = c.connection.activeCard.value ?: return@collect
                 if (card.profile.initialPolicy == null) ui.update { it.copy(askPolicy = true) }
                 if (path.value == null) {
-                    val newest = runCatching { card.client.listCameraFolders().maxByOrNull { it.path }?.path }.getOrNull()
+                    val newest = runCatching { card.client.listCameraFolders().maxByOrNull { it.path }?.path }
+                        .onFailure { e -> if (e is CancellationException) throw e; c.log.warn("Browse", "Camera folders: ${e.javaClass.simpleName}: ${e.message}") }
+                        .getOrNull()
                     path.value = newest ?: ""
                 }
                 load()
@@ -147,6 +149,7 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
             try {
                 val l = card.client.listDirectory(path.value?.ifEmpty { null })
                 listing.value = l.entries
+                c.log.info("Browse", "Listed '${l.path}': ${l.entries.size} entries")
                 l.parseWarnings.forEach { c.log.warn("Parser", it) }
                 ui.update { it.copy(loading = false, error = null) }
             } catch (e: CancellationException) {
