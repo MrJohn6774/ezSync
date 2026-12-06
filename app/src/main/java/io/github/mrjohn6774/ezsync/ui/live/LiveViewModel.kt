@@ -12,7 +12,6 @@ import io.github.mrjohn6774.ezsync.core.settings.AppSettings
 import io.github.mrjohn6774.ezsync.core.sync.EngineStatus
 import io.github.mrjohn6774.ezsync.core.sync.TransferProgress
 import io.github.mrjohn6774.ezsync.service.SyncService
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,8 +47,6 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
     ) { (files, phoneOnly), (conn, engine, progress), pending, settings, profile ->
         LiveUiState(files, phoneOnly, conn, engine, progress, pending, settings, profile?.displayName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LiveUiState())
-
-    val newImports: SharedFlow<ImportedFile> = c.engine.imports
 
     fun startSync() = viewModelScope.launch {
         val profile = c.activeProfile.first() ?: return@launch

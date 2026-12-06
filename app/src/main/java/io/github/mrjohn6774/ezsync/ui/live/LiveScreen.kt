@@ -93,13 +93,15 @@ fun LiveScreen(vm: LiveViewModel) {
         view.keepScreenOn = s.settings.keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
-    // Jump to the newest capture when it arrives (FR-06 auto-presentation).
-    LaunchedEffect(Unit) {
-        vm.newImports.collect {
-            if (vm.state.value.settings.autoShowNew) {
-                pager.scrollToPage(0)
-                strip.scrollToItem(0)
-            }
+    // "Always show the latest shot" (FR-06 auto-presentation): follow the newest photo whenever it
+    // changes, when the screen opens and when the option is switched on. Keyed on the newest photo
+    // itself, not on the import event: the event arrives before the list holds the new photo, and
+    // the pager then keeps its place on the previous one.
+    val newestId = s.recent.firstOrNull()?.id
+    LaunchedEffect(newestId, s.settings.autoShowNew) {
+        if (s.settings.autoShowNew && newestId != null) {
+            pager.scrollToPage(0)
+            strip.scrollToItem(0)
         }
     }
     LaunchedEffect(pager.currentPage) { if (s.recent.isNotEmpty()) strip.animateScrollToItem(pager.currentPage) }
@@ -230,7 +232,7 @@ fun LiveScreen(vm: LiveViewModel) {
                 Spacer(Modifier.weight(1f))
                 Toggle(showInfo, { showInfo = it }, Icons.Default.Info, "Exposure info")
                 Toggle(showHistogram, { showHistogram = it }, Icons.Default.BarChart, "Histogram")
-                Toggle(s.settings.autoShowNew, vm::setAutoShow, Icons.Default.NewReleases, "Show new photos automatically")
+                Toggle(s.settings.autoShowNew, vm::setAutoShow, Icons.Default.NewReleases, "Always show the latest shot")
                 Toggle(s.settings.keepScreenOn, vm::setKeepScreenOn, Icons.Default.LightMode, "Keep screen awake")
                 Toggle(s.settings.soundOnImport, vm::setSound, Icons.Default.NotificationsActive, "Sound after import")
             }
