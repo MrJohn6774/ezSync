@@ -91,6 +91,16 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 * Android flags the card network as a captive portal, because `GET /` redirects to a welcome page.
   This does not affect ezSync.
 * Throughput is about 1.1 MB/s, so a D810 JPEG Fine takes about 16 s.
+* **Bug found and fixed: portrait thumbnails sideways.** `/thumbnail` returns the camera's
+  embedded EXIF thumbnail, which carries no orientation tag. ezSync now reads the orientation
+  from the start of the full JPEG with a Range request (on the D810 the tag is in the first
+  1,460-byte TCP segment) and rotates the thumbnail. `_CYH5724.JPG` (orientation 8) shows upright.
+* **Card latency on small ranged reads.** The card sends the 206 headers in about 10 ms but takes
+  about 1 s to open the file before the first data byte. On a kept-alive connection, a ranged
+  download that follows another ranged download is answered about 3 s late, whatever the size of
+  the earlier file. Listings on the same connection are not affected. Bounded reads therefore send
+  `Connection: close`. Thumbnails show straight away and turn upright when the orientation
+  arrives, and orientations are kept in the app's cache folder, so each photo is read only once.
 
 ## How to run the remaining scenarios
 

@@ -45,6 +45,9 @@ Last-Modified: Thu, 14 Oct 1990 05:46:10 GMT   <- bogus, constant
 * **`Content-Length` is exact.** The ETag is the size in hex (`0x116ca5a` = 18270810).
 * **Range works:** `Range: bytes=0-99` → `206 Partial Content`, `Content-Range: bytes 0-99/18270810`.
   This gives a cheap way to get the exact size of a file.
+  Bounded ranges are honoured too (`bytes=0-8191` → exactly 8192 bytes). The first data byte
+  arrives about 1 s after the headers, and a second bounded read on the same kept-alive
+  connection waits about 3 s, so ezSync sends `Connection: close` with bounded reads.
 * Throughput: **~1.1 MB/s** (18.3 MB in 15.8 s). A full-size D810 JPEG Fine takes ~16 s.
 * Body starts `FF D8 FF E1` and ends `FF D9`.
 * A missing file returns **HTTP 404** (`404 OK` status line) with a small HTML body:
