@@ -18,7 +18,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -27,7 +26,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -60,9 +58,20 @@ class CardConnectionManager(
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
-    val activeCard: StateFlow<ActiveCard?> = _state
-        .map { (it as? ConnectionState.Connected)?.card }
-        .stateIn(scope, SharingStarted.Eagerly, null)
+    /**
+     * The connected card. Updated in the same step as [state] and before it, so anyone who sees
+     * [ConnectionState.Connected] also sees its card. (A `stateIn` derivation lagged behind
+     * [state], and screens reacting to Connected sometimes read null and skipped loading.)
+     */
+    private val _activeCard = MutableStateFlow<ActiveCard?>(null)
+    val activeCard: StateFlow<ActiveCard?> = _activeCard.asStateFlow()
+
+    private var stateValue: ConnectionState
+        get() = _state.value
+        set(value) {
+            _activeCard.value = (value as? ConnectionState.Connected)?.card
+            _state.value = value
+        }
 
     private var job: Job? = null
     private val failures = Channel<String>(Channel.CONFLATED)
@@ -90,7 +99,7 @@ class CardConnectionManager(
         job = null
         releaseSpecifier()
         (_state.value as? ConnectionState.Connected)?.card?.client?.close()
-        _state.value = ConnectionState.Disconnected
+        stateValue = ConnectionState.Disconnected
         networks.stopTracking()
         log.info(TAG, "Disconnected by user")
     }
@@ -113,10 +122,10 @@ class CardConnectionManager(
                 val wait = Backoff.delayFor(attempt)
                 val reason = (_state.value as? ConnectionState.ConnectionLost)?.reason
                     ?: (_state.value as? ConnectionState.Error)?.kind?.title ?: "Retrying"
-                _state.value = ConnectionState.Reconnecting(attempt, System.currentTimeMillis() + wait, reason)
+                stateValue = ConnectionState.Reconnecting(attempt, System.currentTimeMillis() + wait, reason)
                 delay(wait)
             } else {
-                _state.value = ConnectionState.Connecting
+                stateValue = ConnectionState.Connecting
             }
 
             val outcome = try {
@@ -125,7 +134,7 @@ class CardConnectionManager(
                 throw e
             } catch (e: SecurityException) {
                 log.error(TAG, "Missing permission: ${e.message}")
-                _state.value = ConnectionState.PermissionRequired(Manifest.permission.CHANGE_WIFI_STATE, e.message ?: "Permission denied")
+                stateValue = ConnectionState.PermissionRequired(Manifest.permission.CHANGE_WIFI_STATE, e.message ?: "Permission denied")
                 return
             }
 
@@ -133,23 +142,23 @@ class CardConnectionManager(
                 is Outcome.Connected -> {
                     everConnected = true
                     attempt = 0
-                    _state.value = ConnectionState.Connected(outcome.card)
+                    stateValue = ConnectionState.Connected(outcome.card)
                     profiles.markConnected(profile.id, System.currentTimeMillis())
                     log.info(TAG, "Connected via ${outcome.card.viaNetwork} using ${outcome.card.client.protocol}")
                     val reason = superviseConnection(outcome.card, outcome.network)
                     log.warn(TAG, "Connection lost: $reason")
                     outcome.card.client.close()
-                    _state.value = ConnectionState.ConnectionLost(reason)
+                    stateValue = ConnectionState.ConnectionLost(reason)
                     attempt = 1
                 }
                 is Outcome.Unsupported -> {
-                    _state.value = ConnectionState.UnsupportedFirmware(outcome.attempts)
+                    stateValue = ConnectionState.UnsupportedFirmware(outcome.attempts)
                     log.error(TAG, "Unsupported firmware: ${outcome.attempts.joinToString("; ")}")
                     return
                 }
                 is Outcome.Failed -> {
                     log.warn(TAG, "Connect attempt ${attempt + 1} failed: ${outcome.kind.title} ${outcome.detail.orEmpty()}")
-                    _state.value = ConnectionState.Error(outcome.kind, outcome.detail)
+                    stateValue = ConnectionState.Error(outcome.kind, outcome.detail)
                     if (outcome.fatal || (!everConnected && attempt + 1 >= INITIAL_ATTEMPTS)) return
                     attempt++
                 }
@@ -181,7 +190,7 @@ class CardConnectionManager(
         }
         if (network == null) return Outcome.Failed(ErrorKind.CARD_NOT_DETECTED, "No Wi-Fi network reaches ${profile.host}")
 
-        _state.value = ConnectionState.Probing
+        stateValue = ConnectionState.Probing
         val gateways = networks.linkPropertiesOf(network)?.routes
             ?.mapNotNull { it.gateway?.takeUnless { g -> g.isAnyLocalAddress }?.hostAddress }?.toSet().orEmpty()
         val http = CardHttpClientFactory.create(baseUrl, networks.binding(network, gateways))
@@ -224,7 +233,7 @@ class CardConnectionManager(
     private suspend fun obtainSpecifierNetwork(profile: CardProfile): SpecifierState {
         (specifierNetwork.value as? SpecifierState.Up)?.let { return it }
         releaseSpecifier()
-        _state.value = ConnectionState.AwaitingApproval
+        stateValue = ConnectionState.AwaitingApproval
         specifierNetwork.value = SpecifierState.Waiting
         val password = credentials.getPassword(profile.id)
         specifierJob = scope.launch {
@@ -247,7 +256,7 @@ class CardConnectionManager(
             specifierNetwork.first { it is SpecifierState.Up || it is SpecifierState.Rejected }
         } ?: SpecifierState.Rejected
         if (result is SpecifierState.Rejected) releaseSpecifier()
-        _state.value = ConnectionState.Connecting
+        stateValue = ConnectionState.Connecting
         return result
     }
 

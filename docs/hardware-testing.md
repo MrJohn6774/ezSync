@@ -75,6 +75,10 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   (and Manual sync mode) to "Only new photos" / "JPEG only", takes a fresh baseline and says so.
   `_CYH5719.JPG` predated the new baseline and was imported manually over the card Wi-Fi with
   LTE as the default network.
+* **Bug found and fixed: empty folder on connect (intermittent).** `activeCard` was derived from
+  the connection state by a separate coroutine, so a screen reacting to "Connected" could read no
+  card and skip loading. It reproduced right after reinstalling. The card is now set in the same
+  step as the state. Three reinstall-and-connect runs afterwards all listed `DCIM/102ND810`.
 * Without the location permission (Android 12), the app can't read the SSID, even for the main Wi-Fi.
   The card network is matched by its route to the card address and a TCP check instead.
 * Android flags the card network as a captive portal, because `GET /` redirects to a welcome page.

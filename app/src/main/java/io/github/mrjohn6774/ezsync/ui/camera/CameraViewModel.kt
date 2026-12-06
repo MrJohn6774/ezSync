@@ -124,9 +124,10 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     init {
         // On (re)connection: open the newest camera folder and ask the first-connection question.
         viewModelScope.launch {
-            c.connection.state.map { it is ConnectionState.Connected }.distinctUntilChanged().collect { connected ->
-                if (!connected) return@collect
-                val card = c.connection.activeCard.value ?: return@collect
+            // Take the card from the state itself, so "connected" and "which card" can't disagree.
+            c.connection.state.map { (it as? ConnectionState.Connected)?.card }
+                .distinctUntilChanged { a, b -> a === b }.collect { card ->
+                if (card == null) return@collect
                 if (card.profile.initialPolicy == null) ui.update { it.copy(askPolicy = true) }
                 if (path.value == null) {
                     val newest = runCatching { card.client.listCameraFolders().maxByOrNull { it.path }?.path }
