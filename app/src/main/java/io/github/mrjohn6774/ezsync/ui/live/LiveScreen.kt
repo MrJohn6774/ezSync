@@ -31,7 +31,10 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -61,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -145,7 +149,24 @@ fun LiveScreen(vm: LiveViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusPill(s.connection, s.engine)
                 Spacer(Modifier.width(8.dp))
-                Text(s.profileName.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text(s.profileName.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                // Labelled and always visible, so it is clear why the view moves to each new shot.
+                FilterChip(
+                    selected = s.settings.autoShowNew,
+                    onClick = { vm.setAutoShow(!s.settings.autoShowNew) },
+                    label = { Text("Follow latest") },
+                    leadingIcon = { Icon(if (s.settings.autoShowNew) Icons.Default.Check else Icons.Default.NewReleases, null, Modifier.size(18.dp)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Color.Black.copy(alpha = 0.4f), labelColor = Color.White, iconColor = Color.White,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier.semantics {
+                        contentDescription = "Follow latest shot: ${if (s.settings.autoShowNew) "on" else "off"}"
+                    },
+                )
             }
             Spacer(Modifier.height(6.dp))
             val stats = buildList {
@@ -232,7 +253,6 @@ fun LiveScreen(vm: LiveViewModel) {
                 Spacer(Modifier.weight(1f))
                 Toggle(showInfo, { showInfo = it }, Icons.Default.Info, "Exposure info")
                 Toggle(showHistogram, { showHistogram = it }, Icons.Default.BarChart, "Histogram")
-                Toggle(s.settings.autoShowNew, vm::setAutoShow, Icons.Default.NewReleases, "Always show the latest shot")
                 Toggle(s.settings.keepScreenOn, vm::setKeepScreenOn, Icons.Default.LightMode, "Keep screen awake")
                 Toggle(s.settings.soundOnImport, vm::setSound, Icons.Default.NotificationsActive, "Sound after import")
             }

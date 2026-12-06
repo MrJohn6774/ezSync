@@ -93,7 +93,6 @@ fun SettingsScreen(vm: SettingsViewModel, onEditProfile: (String?) -> Unit, onDi
 
             Header("Live view & notifications")
             Toggle("Keep screen awake in Live", s.keepScreenOn) { v -> vm.update { it.copy(keepScreenOn = v) } }
-            Toggle("Live: always show the latest shot", s.autoShowNew) { v -> vm.update { it.copy(autoShowNew = v) } }
             Toggle("Sound after each import", s.soundOnImport) { v -> vm.update { it.copy(soundOnImport = v) } }
             Toggle("Notification for each import", s.notifyEachImport) { v -> vm.update { it.copy(notifyEachImport = v) } }
             HorizontalDivider()
