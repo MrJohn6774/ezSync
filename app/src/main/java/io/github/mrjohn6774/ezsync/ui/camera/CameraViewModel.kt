@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import io.github.mrjohn6774.ezsync.core.sync.AutoSyncStart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mrjohn6774.ezsync.AppContainer
@@ -225,11 +226,16 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun startAutoSync() {
-        if (state.value.profile?.initialPolicy == null) {
+        val profile = state.value.profile ?: return
+        if (profile.initialPolicy == null) {
             ui.update { it.copy(askPolicy = true) }
             return
         }
-        SyncService.start(c.app, auto = true)
+        viewModelScope.launch {
+            val (_, note) = AutoSyncStart.prepare(c.db, profile)
+            note?.let { n -> c.log.info("Sync", n); ui.update { it.copy(message = n) } }
+            SyncService.start(c.app, auto = true)
+        }
     }
 
     fun stopAutoSync() {

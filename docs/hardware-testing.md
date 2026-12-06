@@ -68,6 +68,13 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   and a manual refresh listed it correctly. Three fresh connects afterwards all opened
   `DCIM/102ND810` normally. The camera-folder lookup used to swallow its error. It is now logged
   (`Browse` tag), so the cause will be visible if it happens again.
+* **Bug found and fixed: auto-sync imported nothing after "Browse only".** The profile had
+  "Browse only" as its first-connection choice, from the earlier manual-import test. Auto-sync
+  started, showed "Watching for new photos", and listed the new `_CYH5719.JPG`, but the
+  planner queued nothing for "Browse only" profiles. Starting auto-sync now switches such a profile
+  (and Manual sync mode) to "Only new photos" / "JPEG only", takes a fresh baseline and says so.
+  `_CYH5719.JPG` predated the new baseline and was imported manually over the card Wi-Fi with
+  LTE as the default network.
 * Without the location permission (Android 12), the app can't read the SSID, even for the main Wi-Fi.
   The card network is matched by its route to the card address and a TCP check instead.
 * Android flags the card network as a captive portal, because `GET /` redirects to a welcome page.
