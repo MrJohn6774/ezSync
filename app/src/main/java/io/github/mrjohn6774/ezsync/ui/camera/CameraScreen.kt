@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import androidx.compose.material.icons.outlined.CheckCircle
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -394,6 +395,8 @@ private fun StatusBadge(status: RemoteStatus, modifier: Modifier = Modifier) {
     when (status) {
         RemoteStatus.IMPORTED -> Icon(Icons.Default.CheckCircle, "Imported", modifier.size(20.dp).background(Color.White, CircleShape), tint = StatusColors.imported)
         RemoteStatus.QUEUED -> Icon(Icons.Default.Schedule, "Queued", modifier.size(20.dp).background(Color.White, CircleShape), tint = StatusColors.pending)
+        // Grey, hollow tick: it was imported, but the phone no longer has it.
+        RemoteStatus.DELETED_LOCALLY -> Icon(Icons.Outlined.CheckCircle, "Deleted from phone", modifier.size(20.dp).background(Color.White, CircleShape), tint = Color.Gray)
         RemoteStatus.NONE -> Unit
     }
 }
@@ -402,6 +405,7 @@ private fun describe(item: RemoteItem): String {
     val status = when (item.status) {
         RemoteStatus.IMPORTED -> "imported"
         RemoteStatus.QUEUED -> "queued"
+        RemoteStatus.DELETED_LOCALLY -> "imported earlier, deleted from phone"
         RemoteStatus.NONE -> "not imported"
     }
     return "${item.entry.name}, ${Format.bytes(item.entry.sizeBytes)}, ${Format.dateTime(item.entry.modifiedAt)}, $status"

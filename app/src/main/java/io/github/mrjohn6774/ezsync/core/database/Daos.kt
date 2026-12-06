@@ -63,6 +63,10 @@ interface ImportedFileDao {
     @Query("SELECT remoteIdentity FROM imported_file WHERE cardProfileId = :profileId")
     suspend fun identities(profileId: String): List<String>
 
+    /** Imported earlier, then deleted from the phone. Still counted by [identities] so auto-sync skips them. */
+    @Query("SELECT remoteIdentity FROM imported_file WHERE cardProfileId = :profileId AND localDeleted = 1")
+    fun observeDeletedIdentities(profileId: String): Flow<List<String>>
+
     @Query("SELECT * FROM imported_file WHERE cardProfileId = :profileId AND remoteIdentity = :identity")
     suspend fun byIdentity(profileId: String, identity: String): ImportedFile?
 

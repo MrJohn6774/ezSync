@@ -37,7 +37,12 @@ enum class SortOrder(val label: String) {
     DATE_DESC("Newest first"), DATE_ASC("Oldest first"), NAME("Name"), SIZE("Largest first")
 }
 
-enum class RemoteStatus { NONE, QUEUED, IMPORTED }
+enum class RemoteStatus {
+    NONE, QUEUED, IMPORTED,
+
+    /** Imported earlier, then deleted from the phone. Auto-sync won't fetch it again; manual import can. */
+    DELETED_LOCALLY,
+}
 
 data class RemoteItem(val entry: RemoteEntry, val status: RemoteStatus, val thumbnailUrl: String?)
 
@@ -66,28 +71,35 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     private val listing = MutableStateFlow<List<RemoteEntry>>(emptyList())
     private val ui = MutableStateFlow(CameraUiState())
 
+    private data class Known(val onPhone: Set<String>, val deleted: Set<String>, val open: Set<String>)
+
     private val identities = c.activeProfile.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
-        if (id == null) flowOf(emptySet<String>() to emptySet())
-        else combine(c.db.importedFiles().observeIdentities(id), c.db.tasks().observeOpenIdentities(id)) { a, b -> a.toSet() to b.toSet() }
+        if (id == null) flowOf(Known(emptySet(), emptySet(), emptySet()))
+        else combine(
+            c.db.importedFiles().observeIdentities(id),
+            c.db.importedFiles().observeDeletedIdentities(id),
+            c.db.tasks().observeOpenIdentities(id),
+        ) { all, deleted, open -> deleted.toSet().let { d -> Known(all.toSet() - d, d, open.toSet()) } }
     }
 
     val state: StateFlow<CameraUiState> = combine(
         ui, listing, c.activeProfile, c.connection.state, c.engine.status,
     ) { u, entries, profile, conn, engine -> Snapshot(u, entries, profile, conn, engine) }
-        .combine(identities) { s, (imported, open) -> build(s, imported, open) }
+        .combine(identities) { s, known -> build(s, known) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CameraUiState())
 
     private data class Snapshot(val u: CameraUiState, val entries: List<RemoteEntry>, val profile: CardProfile?, val conn: ConnectionState, val engine: EngineStatus)
 
-    private fun build(s: Snapshot, imported: Set<String>, open: Set<String>): CameraUiState {
+    private fun build(s: Snapshot, known: Known): CameraUiState {
         val card = (s.conn as? ConnectionState.Connected)?.card
         val profileId = s.profile?.id
         fun statusOf(e: RemoteEntry): RemoteStatus {
             if (e.isDirectory || profileId == null) return RemoteStatus.NONE
             val id = RemoteIdentity.of(profileId, e)
             return when (id) {
-                in imported -> RemoteStatus.IMPORTED
-                in open -> RemoteStatus.QUEUED
+                in known.onPhone -> RemoteStatus.IMPORTED
+                in known.open -> RemoteStatus.QUEUED // includes a manual re-import of a deleted photo
+                in known.deleted -> RemoteStatus.DELETED_LOCALLY
                 else -> RemoteStatus.NONE
             }
         }
