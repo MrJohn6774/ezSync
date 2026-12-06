@@ -33,7 +33,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -251,22 +257,31 @@ fun LiveScreen(vm: LiveViewModel) {
                     Text(if (syncing) "Stop" else "Start sync")
                 }
                 Spacer(Modifier.weight(1f))
-                Toggle(showInfo, { showInfo = it }, Icons.Default.Info, "Exposure info")
-                Toggle(showHistogram, { showHistogram = it }, Icons.Default.BarChart, "Histogram")
+                Toggle(showInfo, { showInfo = it }, Icons.Default.Info, "Show exposure info")
+                Toggle(showHistogram, { showHistogram = it }, Icons.Default.BarChart, "Show histogram")
                 Toggle(s.settings.keepScreenOn, vm::setKeepScreenOn, Icons.Default.LightMode, "Keep screen awake")
-                Toggle(s.settings.soundOnImport, vm::setSound, Icons.Default.NotificationsActive, "Sound after import")
+                Toggle(s.settings.soundOnImport, vm::setSound, Icons.Default.NotificationsActive, "Sound after each import")
             }
         }
     }
 }
 
+/** Icon-only toggle; long-press shows what it does and whether it is on. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
-    IconToggleButton(
-        checked = checked, onCheckedChange = onChange,
-        modifier = Modifier.semantics { contentDescription = "$label: ${if (checked) "on" else "off"}" },
+    val description = "$label: ${if (checked) "on" else "off"}"
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState(),
     ) {
-        Icon(icon, null, tint = if (checked) MaterialTheme.colorScheme.primary else Color.Gray)
+        IconToggleButton(
+            checked = checked, onCheckedChange = onChange,
+            modifier = Modifier.semantics { contentDescription = description },
+        ) {
+            Icon(icon, null, tint = if (checked) MaterialTheme.colorScheme.primary else Color.Gray)
+        }
     }
 }
 
