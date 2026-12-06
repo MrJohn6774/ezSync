@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -178,7 +179,11 @@ fun GalleryScreen(
 private fun Viewer(files: List<ImportedFile>, start: Int, vm: GalleryViewModel, cardConnected: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage = start) { files.size }
+    // The pager evaluates its page count and keys outside composition, from whatever list each
+    // lambda captured. Both read this one state so they always agree, and every index below
+    // tolerates a page number left over from before a delete shrank the list.
+    val pages by rememberUpdatedState(files)
+    val pager = rememberPagerState(initialPage = start) { pages.size }
     var zoomed by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -222,8 +227,9 @@ private fun Viewer(files: List<ImportedFile>, start: Int, vm: GalleryViewModel, 
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            HorizontalPager(state = pager, key = { files[it].id }, userScrollEnabled = !zoomed) { page ->
-                ZoomableImage(files[page].localUri.toUri(), files[page].originalFilename,
+            HorizontalPager(state = pager, key = { pages.getOrNull(it)?.id ?: "gone-$it" }, userScrollEnabled = !zoomed) { page ->
+                val file = pages.getOrNull(page) ?: return@HorizontalPager
+                ZoomableImage(file.localUri.toUri(), file.originalFilename,
                     onZoomChanged = { if (page == pager.currentPage) zoomed = it })
             }
             if (!exists) {
