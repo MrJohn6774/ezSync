@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.gallery
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import android.app.Activity
 import android.content.Intent
 import android.os.Build
@@ -43,7 +44,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -204,23 +204,23 @@ private fun Viewer(files: List<ImportedFile>, start: Int, vm: GalleryViewModel, 
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black.copy(alpha = 0.6f),
                     titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
                 title = { Text(current.originalFilename, style = MaterialTheme.typography.titleMedium) },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to gallery") } },
+                navigationIcon = { TooltipIconButton("Back to gallery", onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to gallery") } },
                 actions = {
                     if (exists) {
-                        IconButton(onClick = {
+                        TooltipIconButton("Share", onClick = {
                             val send = Intent(Intent.ACTION_SEND).setType(current.mimeType)
                                 .putExtra(Intent.EXTRA_STREAM, current.localUri.toUri()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             context.startActivity(Intent.createChooser(send, "Share photo"))
                         }) { Icon(Icons.Default.Share, "Share") }
-                        IconButton(onClick = {
+                        TooltipIconButton("Open in editor", onClick = {
                             val edit = Intent(Intent.ACTION_EDIT).setDataAndType(current.localUri.toUri(), current.mimeType)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                             runCatching { context.startActivity(Intent.createChooser(edit, "Edit with")) }
                         }) { Icon(Icons.Default.Edit, "Open in editor") }
-                        IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Info, "Photo information") }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete local copy") }
+                        TooltipIconButton("Photo information", onClick = { showInfo = true }) { Icon(Icons.Default.Info, "Photo information") }
+                        TooltipIconButton("Delete local copy", onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete local copy") }
                     } else if (cardConnected) {
-                        IconButton(onClick = { vm.redownload(current) }) { Icon(Icons.Default.CloudDownload, "Re-download from card") }
+                        TooltipIconButton("Re-download from card", onClick = { vm.redownload(current) }) { Icon(Icons.Default.CloudDownload, "Re-download from card") }
                     }
                 },
             )

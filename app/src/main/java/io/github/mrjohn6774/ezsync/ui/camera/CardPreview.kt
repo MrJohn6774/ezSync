@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +101,7 @@ fun CardPreview(
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
                 }
             },
-            navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to card") } },
+            navigationIcon = { TooltipIconButton("Back to card", onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to card") } },
         )
 
         Row(

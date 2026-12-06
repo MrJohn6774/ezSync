@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.settings
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -52,9 +52,9 @@ fun DiagnosticsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Diagnostics") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { TooltipIconButton("Back", onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
-                IconButton(onClick = { scope.launch { context.startActivity(Intent.createChooser(vm.exportIntent(), "Export diagnostics")) } }) {
+                TooltipIconButton("Export sanitised report", onClick = { scope.launch { context.startActivity(Intent.createChooser(vm.exportIntent(), "Export diagnostics")) } }) {
                     Icon(Icons.Default.Share, "Export sanitised report")
                 }
             },

@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.settings
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,9 +74,9 @@ fun ProfileEditorScreen(vm: SettingsViewModel, profileId: String?, onDone: () ->
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(if (profileId == null) "New card profile" else "Edit card profile") },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { TooltipIconButton("Back", onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
-                if (profileId != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete profile") }
+                if (profileId != null) TooltipIconButton("Delete profile", onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete profile") }
             },
         )
     }) { padding ->
@@ -95,7 +95,7 @@ fun ProfileEditorScreen(vm: SettingsViewModel, profileId: String?, onDone: () ->
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
+                    TooltipIconButton(if (showPassword) "Hide password" else "Show password", onClick = { showPassword = !showPassword }) {
                         Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPassword) "Hide password" else "Show password")
                     }
                 },

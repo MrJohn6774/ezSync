@@ -33,13 +33,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +74,7 @@ import io.github.mrjohn6774.ezsync.core.storage.ExifSummary
 import io.github.mrjohn6774.ezsync.core.storage.Histogram
 import io.github.mrjohn6774.ezsync.ui.common.Format
 import io.github.mrjohn6774.ezsync.ui.common.PhoneOnlyBadge
+import io.github.mrjohn6774.ezsync.ui.common.WithTooltip
 import io.github.mrjohn6774.ezsync.ui.common.StatusPill
 import io.github.mrjohn6774.ezsync.ui.common.ZoomableImage
 import kotlinx.coroutines.Dispatchers
@@ -267,15 +262,10 @@ fun LiveScreen(vm: LiveViewModel) {
 }
 
 /** Icon-only toggle; long-press shows what it does and whether it is on. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
     val description = "$label: ${if (checked) "on" else "off"}"
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(description) } },
-        state = rememberTooltipState(),
-    ) {
+    WithTooltip(description) {
         IconToggleButton(
             checked = checked, onCheckedChange = onChange,
             modifier = Modifier.semantics { contentDescription = description },

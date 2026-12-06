@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.outlined.CheckCircle
 import android.content.Intent
@@ -58,7 +59,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -126,8 +126,8 @@ fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit, onOpenInGaller
                     },
                     actions = {
                         if (connected) {
-                            IconButton(onClick = { vm.load() }) { Icon(Icons.Default.Refresh, "Refresh card listing") }
-                            IconButton(onClick = vm::toggleGrid) {
+                            TooltipIconButton("Refresh card listing", onClick = { vm.load() }) { Icon(Icons.Default.Refresh, "Refresh card listing") }
+                            TooltipIconButton(if (s.grid) "Show as list" else "Show as grid", onClick = vm::toggleGrid) {
                                 Icon(if (s.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                                     if (s.grid) "Show as list" else "Show as grid")
                             }
@@ -140,9 +140,9 @@ fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit, onOpenInGaller
             bottomBar = {
                 if (selecting) {
                     BottomAppBar {
-                        IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") }
+                        TooltipIconButton("Clear selection", onClick = vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") }
                         Text("${s.selection.size} selected", Modifier.weight(1f))
-                        IconButton(onClick = vm::selectAllVisible) { Icon(Icons.Default.SelectAll, "Select all visible") }
+                        TooltipIconButton("Select all visible", onClick = vm::selectAllVisible) { Icon(Icons.Default.SelectAll, "Select all visible") }
                         Button(onClick = vm::importSelected, Modifier.padding(end = 12.dp)) {
                             Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Import")
                         }
@@ -254,7 +254,7 @@ private fun Breadcrumbs(path: String, onNavigate: (String) -> Unit, onDisconnect
             TextButton(onClick = { onNavigate(parts.take(i + 1).joinToString("/")) }) { Text(p) }
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onDisconnect) { Icon(Icons.Default.LinkOff, "Disconnect from card") }
+        TooltipIconButton("Disconnect from card", onClick = onDisconnect) { Icon(Icons.Default.LinkOff, "Disconnect from card") }
     }
 }
 
@@ -271,7 +271,7 @@ private fun FilterRow(current: TypeFilter, rawSupported: Boolean, onSelect: (Typ
 private fun SortMenu(current: SortOrder, onSelect: (SortOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.Sort, "Sort order") }
+        TooltipIconButton("Sort order", onClick = { open = true }) { Icon(Icons.Default.Sort, "Sort order") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SortOrder.entries.forEach { o ->
                 DropdownMenuItem(
@@ -288,7 +288,7 @@ private fun SortMenu(current: SortOrder, onSelect: (SortOrder) -> Unit) {
 private fun OverflowMenu(s: CameraUiState, vm: CameraViewModel) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, "More actions") }
+        TooltipIconButton("More actions", onClick = { open = true }) { Icon(Icons.Default.MoreVert, "More actions") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text("Import all eligible in folder (${s.eligibleCount})") },

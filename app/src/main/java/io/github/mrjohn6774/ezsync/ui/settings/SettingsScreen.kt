@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.settings
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -59,7 +59,7 @@ fun SettingsScreen(vm: SettingsViewModel, onEditProfile: (String?) -> Unit, onDi
                         Text("${p.ssid} · ${p.host} · ${p.syncMode.label}" + (p.lastConnectedAt?.let { " · last ${Format.dateTime(it)}" } ?: ""))
                     },
                     leadingContent = {
-                        IconButton(onClick = { vm.setActive(p.id) }) {
+                        TooltipIconButton(if (p.id == activeId) "Active profile" else "Make ${p.displayName} active", onClick = { vm.setActive(p.id) }) {
                             Icon(if (p.id == activeId) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
                                 if (p.id == activeId) "Active profile" else "Make ${p.displayName} active")
                         }

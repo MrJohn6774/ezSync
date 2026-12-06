@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.transfers
 
+import io.github.mrjohn6774.ezsync.ui.common.TooltipIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -104,11 +104,11 @@ fun TransfersScreen(vm: TransfersViewModel) {
         TopAppBar(
             title = { Text("Transfers") },
             actions = {
-                IconButton(onClick = { vm.setPaused(!s.paused) }) {
+                TooltipIconButton(if (s.paused) "Resume queue" else "Pause queue", onClick = { vm.setPaused(!s.paused) }) {
                     Icon(if (s.paused) Icons.Default.PlayArrow else Icons.Default.Pause, if (s.paused) "Resume queue" else "Pause queue")
                 }
-                if (s.failed.isNotEmpty()) IconButton(onClick = vm::retryAll) { Icon(Icons.Default.Refresh, "Retry all failed") }
-                IconButton(onClick = vm::clearFinished) { Icon(Icons.Default.ClearAll, "Clear completed") }
+                if (s.failed.isNotEmpty()) TooltipIconButton("Retry all failed", onClick = vm::retryAll) { Icon(Icons.Default.Refresh, "Retry all failed") }
+                TooltipIconButton("Clear completed", onClick = vm::clearFinished) { Icon(Icons.Default.ClearAll, "Clear completed") }
             },
         )
     }) { padding ->
@@ -171,8 +171,8 @@ private fun TaskRow(t: TaskWithFile, progress: TransferProgress?, vm: TransfersV
         }
         when {
             status == DownloadStatus.FAILED || status == DownloadStatus.CANCELLED ->
-                IconButton(onClick = { vm.retry(t.task.id) }) { Icon(Icons.Default.Refresh, "Retry ${t.file.filename}") }
-            status.isPending -> IconButton(onClick = { vm.cancel(t.task.id) }) { Icon(Icons.Default.Cancel, "Cancel ${t.file.filename}") }
+                TooltipIconButton("Retry ${t.file.filename}", onClick = { vm.retry(t.task.id) }) { Icon(Icons.Default.Refresh, "Retry ${t.file.filename}") }
+            status.isPending -> TooltipIconButton("Cancel ${t.file.filename}", onClick = { vm.cancel(t.task.id) }) { Icon(Icons.Default.Cancel, "Cancel ${t.file.filename}") }
         }
     }
 }
