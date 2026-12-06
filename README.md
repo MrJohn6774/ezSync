@@ -17,7 +17,7 @@ full hardware test list yet ([docs/hardware-testing.md](docs/hardware-testing.md
 
 | Screen | What it does |
 |---|---|
-| **Camera** | Connect, browse the card's folders (grid or list, JPEG thumbnails), filter by type or "not imported", multi-select and import, start or stop auto-sync. |
+| **Camera** | Connect, browse the card's folders (grid or list, JPEG thumbnails), filter by type or "not imported", start or stop auto-sync. Tap a photo to open it in the Gallery if it's on the phone, or to preview it from the card with an Import button. Long-press to multi-select and import. |
 | **Live** | Shows each new photo full screen as it arrives, with shutter, aperture, ISO, focal length, exposure compensation and a histogram. Has keep-awake and sound options. |
 | **Gallery** | Imported photos by date or by camera, zoomable viewer, EXIF, share. |
 | **Transfers** | Queue, progress, retries, history. |

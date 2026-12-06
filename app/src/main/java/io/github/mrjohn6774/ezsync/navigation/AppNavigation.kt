@@ -1,5 +1,8 @@
 package io.github.mrjohn6774.ezsync.navigation
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -57,6 +60,8 @@ fun AppNavigation() {
     val route = backStack?.destination?.route
     val pending by remember { c.db.tasks().observePendingCount() }.collectAsStateWithLifecycle(0)
     val settingsVm: SettingsViewModel = viewModel { SettingsViewModel(c) }
+    // Photo the Camera page asked the Gallery to open; cleared once shown or when the user switches tabs.
+    var galleryOpen by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun go(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -71,7 +76,7 @@ fun AppNavigation() {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = route == t.route,
-                            onClick = { go(t.route) },
+                            onClick = { galleryOpen = null; go(t.route) },
                             label = { Text(t.label) },
                             icon = {
                                 if (t == Tab.TRANSFERS && pending > 0) {
@@ -88,10 +93,21 @@ fun AppNavigation() {
     ) { padding ->
         NavHost(nav, startDestination = Tab.CAMERA.route, modifier = Modifier.padding(padding)) {
             composable(Tab.CAMERA.route) {
-                CameraScreen(viewModel { CameraViewModel(c) }, onOpenSettings = { nav.navigate("diagnostics") })
+                CameraScreen(
+                    viewModel { CameraViewModel(c) },
+                    onOpenSettings = { nav.navigate("diagnostics") },
+                    onOpenInGallery = { id -> galleryOpen = id; go(Tab.GALLERY.route) },
+                )
             }
             composable(Tab.LIVE.route) { LiveScreen(viewModel { LiveViewModel(c) }) }
-            composable(Tab.GALLERY.route) { GalleryScreen(viewModel { GalleryViewModel(c) }) }
+            composable(Tab.GALLERY.route) {
+                GalleryScreen(
+                    viewModel { GalleryViewModel(c) },
+                    openRequest = galleryOpen,
+                    onOpenRequestHandled = { galleryOpen = null },
+                    onReturn = { go(Tab.CAMERA.route) },
+                )
+            }
             composable(Tab.TRANSFERS.route) { TransfersScreen(viewModel { TransfersViewModel(c) }) }
             composable(Tab.SETTINGS.route) {
                 SettingsScreen(settingsVm, onEditProfile = { id -> nav.navigate("profile/${id ?: "new"}") }, onDiagnostics = { nav.navigate("diagnostics") })

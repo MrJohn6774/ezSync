@@ -1,5 +1,9 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import io.github.mrjohn6774.ezsync.core.sync.TransferProgress
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import io.github.mrjohn6774.ezsync.core.sync.AutoSyncStart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +64,10 @@ data class CameraUiState(
     val selection: Set<String> = emptySet(),
     val filter: TypeFilter = TypeFilter.ALL,
     val sort: SortOrder = SortOrder.DATE_DESC,
+    /** Path of the card file shown full screen (not on the phone), or null. */
+    val previewPath: String? = null,
+    /** [previewPath] resolved against the unfiltered folder listing, with its live status. */
+    val previewItem: RemoteItem? = null,
     val grid: Boolean = true,
     val askPolicy: Boolean = false,
     val message: String? = null,
@@ -129,6 +137,7 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         return s.u.copy(
             profile = s.profile, connection = s.conn, engine = s.engine, capabilities = card?.capabilities,
             path = path.value, items = sorted, totalInFolder = s.entries.count { !it.isDirectory },
+            previewItem = s.u.previewPath?.let { p -> all.firstOrNull { it.entry.path == p } },
             eligibleCount = all.count { !it.entry.isDirectory && mode.accepts(it.entry.kind) && it.status == RemoteStatus.NONE },
         )
     }
@@ -216,6 +225,38 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
     fun setSort(s: SortOrder) = ui.update { it.copy(sort = s) }
     fun toggleGrid() = ui.update { it.copy(grid = !it.grid) }
     fun consumeMessage() = ui.update { it.copy(message = null) }
+
+    /** Transfer progress, for the preview's Import button. */
+    val progress: StateFlow<TransferProgress?> = c.processor.progress
+
+    private val _openInGallery = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** Imported-file ids to show in the Gallery viewer. */
+    val openInGallery: SharedFlow<String> = _openInGallery.asSharedFlow()
+
+    /** Tap on a card file: photos on the phone open in the Gallery, anything else previews from the card. */
+    fun tap(item: RemoteItem) {
+        if (item.entry.isDirectory) return
+        if (item.status == RemoteStatus.IMPORTED) openInGallery(item.entry) else ui.update { it.copy(previewPath = item.entry.path) }
+    }
+
+    fun closePreview() = ui.update { it.copy(previewPath = null) }
+
+    fun importPreview() {
+        val entry = state.value.previewItem?.entry ?: return
+        enqueue(listOf(entry))
+    }
+
+    fun openInGallery(entry: RemoteEntry) = viewModelScope.launch {
+        val profileId = state.value.profile?.id ?: return@launch
+        val file = c.db.importedFiles().byIdentity(profileId, RemoteIdentity.of(profileId, entry))
+        if (file == null || file.localDeleted) {
+            ui.update { it.copy(message = "${entry.name} isn't on the phone") }
+            return@launch
+        }
+        closePreview()
+        _openInGallery.tryEmit(file.id)
+    }
 
     fun importSelected() {
         val sel = state.value.selection

@@ -82,9 +82,35 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GalleryScreen(vm: GalleryViewModel) {
+fun GalleryScreen(
+    vm: GalleryViewModel,
+    /** Imported-file id to open in the viewer (from the Camera page), or null. */
+    openRequest: String? = null,
+    onOpenRequestHandled: () -> Unit = {},
+    /** Where Back from a viewer opened by [openRequest] goes (the Camera page). */
+    onReturn: () -> Unit = {},
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var returnOnClose by rememberSaveable { mutableStateOf(false) }
+
+    // Open the requested photo once the list is loaded and unfiltered. Keyed on the list too: a photo
+    // imported moments ago may only appear in the next database emission.
+    LaunchedEffect(openRequest, s.loaded, s.cameraFilter, s.all) {
+        val id = openRequest ?: return@LaunchedEffect
+        if (!s.loaded) return@LaunchedEffect
+        if (s.cameraFilter != null) { vm.setCameraFilter(null); return@LaunchedEffect }
+        val index = s.all.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            viewerIndex = index
+            returnOnClose = true
+            onOpenRequestHandled()
+        }
+    }
+    val closeViewer = {
+        viewerIndex = null
+        if (returnOnClose) { returnOnClose = false; onReturn() }
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() } }
 
@@ -96,8 +122,8 @@ fun GalleryScreen(vm: GalleryViewModel) {
 
     viewerIndex?.let { start ->
         if (s.all.isNotEmpty()) {
-            BackHandler { viewerIndex = null }
-            Viewer(s.all, start.coerceIn(0, s.all.lastIndex), vm, s.cardConnected, onClose = { viewerIndex = null })
+            BackHandler(onBack = closeViewer)
+            Viewer(s.all, start.coerceIn(0, s.all.lastIndex), vm, s.cardConnected, onClose = closeViewer)
             return
         }
     }

@@ -1,5 +1,7 @@
 package io.github.mrjohn6774.ezsync.ui.common
 
+import coil3.request.CachePolicy
+import coil3.compose.AsyncImagePainter
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -37,6 +39,9 @@ fun ZoomableImage(
     modifier: Modifier = Modifier,
     onZoomChanged: (Boolean) -> Unit = {},
     maxDecodePx: Int = 3072,
+    /** False for large one-off images (card previews) so they don't evict cached thumbnails. */
+    diskCache: Boolean = true,
+    onState: (AsyncImagePainter.State) -> Unit = {},
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -50,7 +55,11 @@ fun ZoomableImage(
     }
 
     val context = LocalContext.current
-    val request = remember(model) { ImageRequest.Builder(context).data(model).size(maxDecodePx).build() }
+    val request = remember(model, diskCache) {
+        ImageRequest.Builder(context).data(model).size(maxDecodePx)
+            .apply { if (!diskCache) diskCachePolicy(CachePolicy.DISABLED) }
+            .build()
+    }
 
     Box(
         modifier
@@ -89,6 +98,7 @@ fun ZoomableImage(
             model = request,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
+            onState = onState,
             modifier = Modifier.fillMaxSize().graphicsLayer {
                 scaleX = scale; scaleY = scale
                 translationX = offset.x; translationY = offset.y

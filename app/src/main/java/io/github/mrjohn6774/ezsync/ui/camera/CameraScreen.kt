@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.ui.camera
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.outlined.CheckCircle
 import android.content.Intent
 import android.provider.Settings
@@ -99,8 +100,10 @@ import io.github.mrjohn6774.ezsync.ui.theme.StatusColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit) {
+fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit, onOpenInGallery: (String) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.openInGallery.collect(onOpenInGallery) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) {
         s.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
@@ -108,71 +111,84 @@ fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit) {
     val connected = s.connection is ConnectionState.Connected
     val selecting = s.selection.isNotEmpty()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(s.profile?.displayName ?: "Camera", style = MaterialTheme.typography.titleLarge)
-                        StatusPill(s.connection, s.engine, Modifier.padding(top = 2.dp))
-                    }
-                },
-                actions = {
-                    if (connected) {
-                        IconButton(onClick = { vm.load() }) { Icon(Icons.Default.Refresh, "Refresh card listing") }
-                        IconButton(onClick = vm::toggleGrid) {
-                            Icon(if (s.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                                if (s.grid) "Show as list" else "Show as grid")
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(s.profile?.displayName ?: "Camera", style = MaterialTheme.typography.titleLarge)
+                            StatusPill(s.connection, s.engine, Modifier.padding(top = 2.dp))
                         }
-                        SortMenu(s.sort, vm::setSort)
-                        OverflowMenu(s, vm)
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            if (selecting) {
-                BottomAppBar {
-                    IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") }
-                    Text("${s.selection.size} selected", Modifier.weight(1f))
-                    IconButton(onClick = vm::selectAllVisible) { Icon(Icons.Default.SelectAll, "Select all visible") }
-                    Button(onClick = vm::importSelected, Modifier.padding(end = 12.dp)) {
-                        Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Import")
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (connected && !selecting) {
-                val syncing = s.engine.running && s.engine.autoSync
-                ExtendedFloatingActionButton(
-                    onClick = { if (syncing) vm.stopAutoSync() else vm.startAutoSync() },
-                    icon = { Icon(if (syncing) Icons.Default.Stop else Icons.Default.PlayArrow, null) },
-                    text = { Text(if (syncing) "Stop auto-sync" else "Start auto-sync") },
+                    },
+                    actions = {
+                        if (connected) {
+                            IconButton(onClick = { vm.load() }) { Icon(Icons.Default.Refresh, "Refresh card listing") }
+                            IconButton(onClick = vm::toggleGrid) {
+                                Icon(if (s.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                                    if (s.grid) "Show as list" else "Show as grid")
+                            }
+                            SortMenu(s.sort, vm::setSort)
+                            OverflowMenu(s, vm)
+                        }
+                    },
                 )
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (!connected) {
-                DisconnectedPanel(s, onConnect = { vm.connect() }, onDisconnect = vm::disconnect, onOpenSettings = onOpenSettings)
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    Breadcrumbs(s.path.orEmpty(), vm::navigateTo, onDisconnect = vm::disconnect)
-                    FilterRow(s.filter, s.capabilities?.rawDiscovery != false, vm::setFilter)
-                    s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
-                    PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
-                        if (s.items.isEmpty() && !s.loading) {
-                            EmptyState(Icons.Default.Image, "Nothing here", body = if (s.totalInFolder > 0) "No files match this filter." else "This folder is empty.")
-                        } else if (s.grid) {
-                            RemoteGrid(s, vm)
-                        } else {
-                            RemoteList(s, vm)
+            },
+            bottomBar = {
+                if (selecting) {
+                    BottomAppBar {
+                        IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") }
+                        Text("${s.selection.size} selected", Modifier.weight(1f))
+                        IconButton(onClick = vm::selectAllVisible) { Icon(Icons.Default.SelectAll, "Select all visible") }
+                        Button(onClick = vm::importSelected, Modifier.padding(end = 12.dp)) {
+                            Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Import")
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (connected && !selecting) {
+                    val syncing = s.engine.running && s.engine.autoSync
+                    ExtendedFloatingActionButton(
+                        onClick = { if (syncing) vm.stopAutoSync() else vm.startAutoSync() },
+                        icon = { Icon(if (syncing) Icons.Default.Stop else Icons.Default.PlayArrow, null) },
+                        text = { Text(if (syncing) "Stop auto-sync" else "Start auto-sync") },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                if (!connected) {
+                    DisconnectedPanel(s, onConnect = { vm.connect() }, onDisconnect = vm::disconnect, onOpenSettings = onOpenSettings)
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        Breadcrumbs(s.path.orEmpty(), vm::navigateTo, onDisconnect = vm::disconnect)
+                        FilterRow(s.filter, s.capabilities?.rawDiscovery != false, vm::setFilter)
+                        s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+                        PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
+                            if (s.items.isEmpty() && !s.loading) {
+                                EmptyState(Icons.Default.Image, "Nothing here", body = if (s.totalInFolder > 0) "No files match this filter." else "This folder is empty.")
+                            } else if (s.grid) {
+                                RemoteGrid(s, vm)
+                            } else {
+                                RemoteList(s, vm)
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // Drawn over the folder (not instead of it) so the grid keeps its scroll position.
+        s.previewItem?.takeIf { connected }?.let { item ->
+            BackHandler(onBack = vm::closePreview)
+            CardPreview(
+                item, progress,
+                onClose = vm::closePreview,
+                onImport = vm::importPreview,
+                onOpenInGallery = { vm.openInGallery(item.entry) },
+            )
         }
     }
 
@@ -301,9 +317,13 @@ private fun RemoteGrid(s: CameraUiState, vm: CameraViewModel) {
                     Modifier
                         .clip(MaterialTheme.shapes.small)
                         .combinedClickable(
-                            onClick = { if (s.selection.isNotEmpty()) vm.toggleSelect(item.entry) },
+                            onClick = { if (s.selection.isNotEmpty()) vm.toggleSelect(item.entry) else vm.tap(item) },
                             onLongClick = { vm.toggleSelect(item.entry) },
-                            onClickLabel = if (s.selection.isNotEmpty()) "Toggle selection" else null,
+                            onClickLabel = when {
+                                s.selection.isNotEmpty() -> "Toggle selection"
+                                item.status == RemoteStatus.IMPORTED -> "Open in Gallery"
+                                else -> "Preview from card"
+                            },
                             onLongClickLabel = "Select",
                         )
                         .semantics { this.selected = selected; contentDescription = describe(item) },
@@ -336,7 +356,17 @@ private fun RemoteList(s: CameraUiState, vm: CameraViewModel) {
                 Row(
                     Modifier.fillMaxWidth()
                         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .toggleable(value = selected, onValueChange = { vm.toggleSelect(item.entry) })
+                        .combinedClickable(
+                            onClick = { if (s.selection.isNotEmpty()) vm.toggleSelect(item.entry) else vm.tap(item) },
+                            onLongClick = { vm.toggleSelect(item.entry) },
+                            onClickLabel = when {
+                                s.selection.isNotEmpty() -> "Toggle selection"
+                                item.status == RemoteStatus.IMPORTED -> "Open in Gallery"
+                                else -> "Preview from card"
+                            },
+                            onLongClickLabel = "Select",
+                        )
+                        .semantics { this.selected = selected }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
