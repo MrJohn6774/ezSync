@@ -116,6 +116,12 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   the earlier file. Listings on the same connection are not affected. Bounded reads therefore send
   `Connection: close`. Thumbnails show straight away and turn upright when the orientation
   arrives, and orientations are kept in the app's cache folder, so each photo is read only once.
+* **Bug found and fixed: no thumbnails after swapping in a freshly formatted card.** With a new
+  32 GB microSD (same LZ1801 firmware), the Camera page showed no thumbnails for new shots while
+  Live and Gallery were fine. Diagnostics listed no "Thumbnail endpoint present": at connect the
+  card was empty, so `/photo` had no thumbnail links and thumbnails were turned off for the whole
+  session. Support is now "unknown" until a listing contains photos, then `/photo` is checked
+  again. To retest: format the card in the camera, connect, take a shot, open its folder.
 
 ## How to run the remaining scenarios
 

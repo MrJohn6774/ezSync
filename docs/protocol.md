@@ -75,7 +75,7 @@ Last-Modified: Thu, 14 Oct 1990 05:46:10 GMT   <- bogus, constant
 | Detection | `/` reachable → `/dir?dir=A:` parses as a listing → otherwise `/photo?` parses as a gallery |
 | Camera folders | `/dir?dir=A:%5CDCIM` |
 | Files | `/dir?dir=A:%5CDCIM%5C<folder>` |
-| Thumbnails | `/thumbnail?fname=<name>&fdir=<folder>&ftype=0`, only if `/photo?` contains thumbnail links |
+| Thumbnails | `/thumbnail?fname=<name>&fdir=<folder>&ftype=0`, only if `/photo?` contains thumbnail links. An empty card's gallery has none, so `/photo?` is checked again the first time a listing shows a JPEG or RAW file |
 | Download | URL taken from the listing as-is |
 
 **Remote identity:** profile ID + upper-cased path + listed size + listed timestamp. Because sizes
