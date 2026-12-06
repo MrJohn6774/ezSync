@@ -82,6 +82,11 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   in the viewer left the pager pointing past the end of the list. The viewer then returned
   without drawing anything, so the pager never re-measured and the screen stayed blank. The page
   is now clamped, and the viewer closes if no photos are left.
+* **Bug found and fixed: Gallery crash after a delete.** Deleting the oldest of six photos in the
+  viewer crashed the app (`IndexOutOfBoundsException`, index 5 of length 5, in the pager's key
+  lookup). The page count and keys read different copies of the list for a frame. Both now read
+  one live list, and lookups tolerate a stale page. Retested by deleting `_CYH5721.JPG`: the
+  viewer moved to `_CYH5722.JPG`, swiping worked and the grid showed 5 photos.
 * **Bug found and fixed: empty folder on connect (intermittent).** `activeCard` was derived from
   the connection state by a separate coroutine, so a screen reacting to "Connected" could read no
   card and skip loading. It reproduced right after reinstalling. The card is now set in the same
