@@ -29,7 +29,7 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 | — | Connect and import over the phone's **secondary** Wi-Fi (ASUS dual Wi-Fi, `wlan1`) while the primary stays on home Wi-Fi | **Passed** (after fix, see below). `_CYH5714.JPG` imported over `wlan1`; home Wi-Fi on `wlan0` stayed connected. |
 | 1 | Single-shot JPEG capture | Not yet performed |
 | 2 | RAW + JPEG capture | Not yet performed |
-| 3 | JPEG-only automatic synchronization | Not yet performed |
+| 3 | JPEG-only automatic synchronization | **Passed.** Two RAW + JPEG shots: JPEGs auto-imported, NEFs left on the card. |
 | 4 | RAW files remain untouched on the card | Not yet performed. ezSync has no delete or write endpoints. |
 | 5 | Multiple photographs captured rapidly | Not yet performed |
 | 6 | Camera entering standby | Not yet performed |
@@ -75,6 +75,9 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   (and Manual sync mode) to "Only new photos" / "JPEG only", takes a fresh baseline and says so.
   `_CYH5719.JPG` predated the new baseline and was imported manually over the card Wi-Fi with
   LTE as the default network.
+* **Auto-sync passed on hardware:** `_CYH5720.JPG` and `_CYH5721.JPG`, shot in RAW + JPEG,
+  were imported automatically over the card Wi-Fi with LTE as the default network. Their NEFs
+  stayed on the card.
 * **Bug found and fixed: blank Gallery after deleting the last photo.** Deleting the oldest photo
   in the viewer left the pager pointing past the end of the list. The viewer then returned
   without drawing anything, so the pager never re-measured and the screen stayed blank. The page
