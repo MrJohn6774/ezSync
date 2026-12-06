@@ -87,6 +87,11 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   page did not re-list during auto-sync, so they stayed visible. It now uses each auto-sync scan's
   listing. `_CYH5722.JPG` and `_CYH5726.JPG` had been imported, so they now show with a phone
   badge ("on phone only") and open in the Gallery. Their NEFs, never imported, are gone.
+* **Live mode.** Photos deleted in the camera (`_CYH5722`, `_CYH5724`, `_CYH5726`) show the
+  phone badge on the filmstrip; photos still on the card show none. **Bug found and fixed:**
+  "show new photos automatically" jumped before the new photo was in the list, so it often stayed
+  on the previous one. Now "Always show the latest shot": with an older photo on screen and sync
+  running, a new shot was brought to the front.
 * **Bug found and fixed: Gallery crash after a delete.** Deleting the oldest of six photos in the
   viewer crashed the app (`IndexOutOfBoundsException`, index 5 of length 5, in the pager's key
   lookup). The page count and keys read different copies of the list for a frame. Both now read
