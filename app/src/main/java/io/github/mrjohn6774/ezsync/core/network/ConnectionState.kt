@@ -18,7 +18,7 @@ data class ActiveCard(
 }
 
 enum class ErrorKind(val title: String, val action: String) {
-    CARD_NOT_DETECTED("Card not detected", "Check the camera is on and the card's Wi-Fi is enabled."),
+    CARD_NOT_DETECTED("Card not detected", "Check the camera is on, then join the card's Wi-Fi in Android settings (main or secondary Wi-Fi)."),
     SERVER_UNREACHABLE("Card's web server unreachable", "Reconnect to the card's Wi-Fi."),
     APPROVAL_REJECTED("Connection not approved", "Tap Connect and approve the Wi-Fi request."),
     UNSUPPORTED_FIRMWARE("Unsupported card firmware", "Export protocol diagnostics from Settings."),

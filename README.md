@@ -38,10 +38,12 @@ photos, or browse only.
 1. Put the card in the camera and turn the camera on.
 2. In ezSync → Settings, add or edit a profile with the card's SSID and password (factory default
    address `192.168.4.1`).
-3. Camera tab → **Connect**. ezSync finds the card's Wi-Fi network and binds its traffic to it, so
-   mobile data can stay on. If the phone isn't on the card's network, use **Open Wi-Fi settings**
-   or set the profile's connect method to "Request connection".
-4. Tap **Start auto-sync** and shoot. A foreground notification shows progress and has a Stop button.
+3. Join the card's Wi-Fi in Android settings. On phones with dual Wi-Fi (e.g. ASUS), the secondary
+   Wi-Fi works, so the main one can stay on your home network.
+4. Camera tab → **Connect**. ezSync finds the network that reaches the card and binds its traffic
+   to it, so other Wi-Fi and mobile data keep working. It never changes your Wi-Fi unless you set
+   the profile's connection method to "Request connection".
+5. Tap **Start auto-sync** and shoot. A foreground notification shows progress and has a Stop button.
 
 Tip: set the camera's clock to the phone's time. The card reports camera-local times with no time
 zone, and Android uses the file times to guess "date taken".

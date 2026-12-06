@@ -14,7 +14,7 @@ hardware. `[ ]` = not done.
 
 ## Phase 1 — MVP
 - [x] App scaffold (Kotlin, Compose, Material 3, Room, DataStore, OkHttp, Coil)
-- [x] Manual Wi-Fi connection ("Use current Wi-Fi"), plus automatic and `WifiNetworkSpecifier` methods
+- [x] Connection through any Wi-Fi already up, including a secondary (dual Wi-Fi) link, plus opt-in `WifiNetworkSpecifier` request
 - [x] Network-bound HTTP with host allowlist, no redirects, no proxy
 - [x] Card detection with structural validation
 - [x] Directory browsing

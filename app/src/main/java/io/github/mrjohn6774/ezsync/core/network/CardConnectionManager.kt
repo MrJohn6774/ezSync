@@ -41,10 +41,11 @@ import java.net.InetAddress
  * Owns the connection to one card at a time and drives [ConnectionState] (spec 6.2, 6.3).
  *
  * Network selection (profile [ConnectMethod]):
- * - MANUAL: use a Wi-Fi network Android already has up that reaches the card
- *   (e.g. joined in system settings, or a vendor "dual Wi-Fi" secondary connection).
+ * - AUTO (and legacy MANUAL): only use a Wi-Fi network Android already has up that reaches the
+ *   card (joined in system settings, or a vendor "dual Wi-Fi" secondary connection). It never
+ *   requests a network: on phones without local-only STA+STA, a WifiNetworkSpecifier request
+ *   drops every Wi-Fi link (including a secondary one) to join the card on the primary radio.
  * - ASSISTED: ask Android for the network via WifiNetworkSpecifier (system approval dialog).
- * - AUTO: MANUAL first, ASSISTED if nothing reaches the card.
  *
  * After a first successful connection the manager keeps retrying with backoff until
  * [disconnect]; before that it gives up after a few attempts and reports an error.
@@ -171,7 +172,7 @@ class CardConnectionManager(
         if (profile.connectMethod != ConnectMethod.ASSISTED) {
             network = findExistingNetwork(profile, cardIp)?.also { via = "existing Wi-Fi (${it.second})" }?.first
         }
-        if (network == null && profile.connectMethod != ConnectMethod.MANUAL) {
+        if (network == null && profile.connectMethod == ConnectMethod.ASSISTED) {
             when (val s = obtainSpecifierNetwork(profile)) {
                 is SpecifierState.Up -> { network = s.network; via = "requested Wi-Fi" }
                 SpecifierState.Rejected -> return Outcome.Failed(ErrorKind.APPROVAL_REJECTED, fatal = true)

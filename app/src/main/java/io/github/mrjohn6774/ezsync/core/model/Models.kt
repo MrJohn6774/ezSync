@@ -113,9 +113,19 @@ enum class InitialPolicy(val label: String, val description: String) {
 }
 
 enum class ConnectMethod(val label: String) {
-    AUTO("Automatic"),
-    MANUAL("Use current Wi-Fi"),
-    ASSISTED("Request connection"),
+    /** Use a Wi-Fi network the phone already has up (main or secondary). Never changes Wi-Fi. */
+    AUTO("Connected Wi-Fi"),
+
+    /** Older name for [AUTO], kept so stored profiles still load. Behaves exactly like [AUTO]. */
+    MANUAL("Connected Wi-Fi"),
+
+    /** Ask Android to join the card (WifiNetworkSpecifier). May replace the current Wi-Fi. */
+    ASSISTED("Request connection");
+
+    companion object {
+        /** Choices offered in the profile editor. */
+        val selectable = listOf(AUTO, ASSISTED)
+    }
 }
 
 enum class FolderOrganization(val label: String) {

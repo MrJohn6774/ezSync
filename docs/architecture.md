@@ -26,8 +26,14 @@ The card is a Wi-Fi access point with no internet. Android prefers networks with
 
 * `CardNetworkManager` tracks all Wi-Fi networks with a `NetworkCallback` (SSID needs
   `FLAG_INCLUDE_LOCATION_INFO` on API 31+). It finds the card network by SSID, or failing that by
-  a network whose link routes to the card's IP. It can also ask the system for the network with a
-  `WifiNetworkSpecifier` ("Request connection" connect method).
+  a network whose link routes to the card's IP. Networks come from both the callback and
+  `getAllNetworks()`, because the callback reports networks one at a time and a secondary
+  Wi-Fi link (ASUS `VICE_WIFI` on `wlan1`) has no `WifiInfo` and therefore no SSID. Each candidate
+  gets a TCP check to the card before it is used.
+* The default "Connected Wi-Fi" method only uses networks that are already up. It never changes
+  the phone's Wi-Fi. "Request connection" asks the system for the network with a
+  `WifiNetworkSpecifier`. On phones without local-only STA+STA, that drops every Wi-Fi link,
+  including a secondary one, so it is opt-in only.
 * `CardHttpClientFactory` builds an OkHttp client for that network: the `Network`'s socket factory
   and DNS, no proxy, **no redirects**, at most 2 concurrent requests, and an interceptor that
   rejects any host other than the card's address before a socket is opened. The app has no other

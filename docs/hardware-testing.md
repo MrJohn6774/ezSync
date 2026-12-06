@@ -21,7 +21,7 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 
 | # | Scenario (spec §16) | Result |
 |---|---|---|
-| — | Connect without the official app (Automatic method, saved profile) | **Passed.** Detected the directory adapter. |
+| — | Connect without the official app (default method, saved profile) | **Passed.** Detected the directory adapter. |
 | — | Browse `DCIM/102ND810`, JPEG thumbnails from `/thumbnail` | **Passed** |
 | — | Manual import of `_CYH5716.JPG` (18.2 MB) into MediaStore | **Passed.** SHA-256 identical to a direct card download. Stored in `Pictures/ezSync/Nikon-D810/2026-12-06/`, `is_pending=0`, and visible in the in-app gallery. |
 | — | Start/stop auto-sync: foreground service, notification, wake lock released on stop | **Passed** |
@@ -55,6 +55,7 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   not support Android's local-only STA+STA. Fixed by also enumerating `getAllNetworks()`. The
   secondary link shows up as a separate Wi-Fi `Network` (`VICE_WIFI`, `wlan1`) with no `WifiInfo`,
   so no SSID is available. It is matched by its route to the card address and a TCP check.
+  The default connection method no longer falls back to the specifier request at all.
 * **Camera clock vs MediaStore "date taken".** The D810 writes `DateTimeOriginal` with no
   time-zone offset. When an item is published, MediaProvider re-scans it and guesses the offset
   from the file's modification time, which replaces the `DATE_TAKEN` value ezSync set. During this

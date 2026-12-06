@@ -62,7 +62,7 @@ fun ProfileEditorScreen(vm: SettingsViewModel, profileId: String?, onDone: () ->
     var password by remember(base) { mutableStateOf<String?>(null) }
     var showPassword by remember { mutableStateOf(false) }
     var protocol by remember(base) { mutableStateOf(base.protocolType) }
-    var method by remember(base) { mutableStateOf(base.connectMethod) }
+    var method by remember(base) { mutableStateOf(if (base.connectMethod == ConnectMethod.MANUAL) ConnectMethod.AUTO else base.connectMethod) }
     var mode by remember(base) { mutableStateOf(base.syncMode) }
     var folders by remember(base) { mutableStateOf(base.folderOrganization) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -108,11 +108,12 @@ fun ProfileEditorScreen(vm: SettingsViewModel, profileId: String?, onDone: () ->
             OutlinedTextField(port, { port = it.filter(Char::isDigit) }, label = { Text("Port") }, singleLine = true, isError = !portValid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
 
-            Choice("Connection method", method, ConnectMethod.entries, {
+            Choice("Connection method", method, ConnectMethod.selectable, {
                 when (it) {
-                    ConnectMethod.AUTO -> "Automatic — use existing Wi-Fi, otherwise request it"
-                    ConnectMethod.MANUAL -> "Use current Wi-Fi — join the card in Android settings"
-                    ConnectMethod.ASSISTED -> "Request connection — Android shows an approval dialog"
+                    ConnectMethod.AUTO, ConnectMethod.MANUAL ->
+                        "Connected Wi-Fi — use the card's Wi-Fi when the phone is already on it (main or secondary Wi-Fi). Never changes your Wi-Fi."
+                    ConnectMethod.ASSISTED ->
+                        "Request connection — Android joins the card after an approval dialog. On many phones this disconnects your current Wi-Fi."
                 }
             }) { method = it }
             Choice("Protocol", protocol, listOf(ProtocolType.AUTO, ProtocolType.EZSHARE_DIRECTORY, ProtocolType.EZSHARE_PHOTO), {
