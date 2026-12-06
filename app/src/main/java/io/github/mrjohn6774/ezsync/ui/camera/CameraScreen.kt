@@ -88,7 +88,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import io.github.mrjohn6774.ezsync.core.protocol.ThumbnailRotations
 import io.github.mrjohn6774.ezsync.core.model.FileKind
 import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
 import io.github.mrjohn6774.ezsync.core.network.ConnectionState
@@ -184,7 +184,7 @@ fun CameraScreen(vm: CameraViewModel, onOpenSettings: () -> Unit, onOpenInGaller
         s.previewItem?.takeIf { connected }?.let { item ->
             BackHandler(onBack = vm::closePreview)
             CardPreview(
-                item, progress,
+                item, progress, vm.rotations,
                 onClose = vm::closePreview,
                 onImport = vm::importPreview,
                 onOpenInGallery = { vm.openInGallery(item.entry) },
@@ -329,7 +329,7 @@ private fun RemoteGrid(s: CameraUiState, vm: CameraViewModel) {
                         .semantics { this.selected = selected; contentDescription = describe(item) },
                 ) {
                     Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        Thumb(item, Modifier.fillMaxSize())
+                        Thumb(item, vm.rotations, Modifier.fillMaxSize())
                         StatusBadge(item.status, Modifier.align(Alignment.TopEnd).padding(4.dp))
                         if (selected) {
                             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)))
@@ -371,7 +371,7 @@ private fun RemoteList(s: CameraUiState, vm: CameraViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(56.dp, 42.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        Thumb(item, Modifier.fillMaxSize())
+                        Thumb(item, vm.rotations, Modifier.fillMaxSize())
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -405,9 +405,9 @@ private fun FolderRow(item: RemoteItem, onClick: () -> Unit) {
 private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combinedClickable(onClick = onClick, onClickLabel = "Open folder")
 
 @Composable
-private fun Thumb(item: RemoteItem, modifier: Modifier) {
+private fun Thumb(item: RemoteItem, rotations: ThumbnailRotations, modifier: Modifier) {
     if (item.thumbnailUrl != null) {
-        AsyncImage(model = item.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+        CardThumbnail(item, rotations, ContentScale.Crop, modifier)
     } else {
         Box(modifier, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

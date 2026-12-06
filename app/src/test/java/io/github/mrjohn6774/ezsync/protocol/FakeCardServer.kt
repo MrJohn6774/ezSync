@@ -16,6 +16,9 @@ class FakeCardServer(private val files: MutableMap<String, ByteArray> = mutableM
     var listingOverride: ((String) -> MockResponse?)? = null
     val requests = mutableListOf<String>()
 
+    /** Range header of each /download request (null when absent), in order. */
+    val downloadRanges = mutableListOf<String?>()
+
     fun start(): FakeCardServer { server.dispatcher = this; server.start(); return this }
     fun shutdown() = server.close()
 
@@ -47,12 +50,15 @@ class FakeCardServer(private val files: MutableMap<String, ByteArray> = mutableM
                 if (bytes == null) page("download-404.html").newBuilder().code(404).build()
                 else {
                     val range = request.headers["Range"]
+                    downloadRanges += range
                     if (range != null) {
-                        val start = range.removePrefix("bytes=").substringBefore('-').toInt()
+                        val spec = range.removePrefix("bytes=")
+                        val start = spec.substringBefore('-').toInt()
+                        val end = spec.substringAfter('-').toIntOrNull()?.coerceAtMost(bytes.size - 1) ?: (bytes.size - 1)
                         MockResponse.Builder().code(206)
-                            .addHeader("Content-Range", "bytes $start-${bytes.size - 1}/${bytes.size}")
+                            .addHeader("Content-Range", "bytes $start-$end/${bytes.size}")
                             .addHeader("Content-Type", "image/jpeg")
-                            .body(Buffer().write(bytes, start, bytes.size - start)).build()
+                            .body(Buffer().write(bytes, start, end + 1 - start)).build()
                     } else {
                         MockResponse.Builder().code(200).addHeader("Content-Type", "image/jpeg")
                             .body(Buffer().write(bytes)).build()

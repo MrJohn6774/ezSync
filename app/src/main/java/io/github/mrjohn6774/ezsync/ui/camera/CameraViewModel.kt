@@ -15,6 +15,7 @@ import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
 import io.github.mrjohn6774.ezsync.core.model.RemoteEntry
 import io.github.mrjohn6774.ezsync.core.model.SyncMode
 import io.github.mrjohn6774.ezsync.core.network.ConnectionState
+import io.github.mrjohn6774.ezsync.core.protocol.ThumbnailRotations
 import io.github.mrjohn6774.ezsync.core.sync.EngineStatus
 import io.github.mrjohn6774.ezsync.core.sync.RemoteIdentity
 import io.github.mrjohn6774.ezsync.service.SyncService
@@ -142,7 +143,14 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
         )
     }
 
+    /** Orientation of card thumbnails, fetched per visible tile and remembered across sessions. */
+    val rotations = ThumbnailRotations(
+        client = { c.connection.activeCard.value?.client },
+        store = ThumbnailRotations.FileStore(c.app.cacheDir.resolve("thumbnail-rotations.txt")),
+    )
+
     init {
+        viewModelScope.launch { rotations.restore() }
         // On (re)connection: open the newest camera folder and ask the first-connection question.
         viewModelScope.launch {
             // Take the card from the state itself, so "connected" and "which card" can't disagree.

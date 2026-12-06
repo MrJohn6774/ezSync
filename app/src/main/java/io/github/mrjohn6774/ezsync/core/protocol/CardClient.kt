@@ -34,9 +34,10 @@ interface CardClient {
 
     /**
      * Starts downloading [file]. The caller owns the returned [Response] and must close it.
-     * [rangeStart] > 0 requests a partial response; callers must check for HTTP 206.
+     * [rangeStart] > 0 or a [rangeEnd] (inclusive) requests a partial response; callers must check
+     * for HTTP 206, and must not rely on [rangeEnd] being honoured.
      */
-    suspend fun download(file: RemoteEntry, rangeStart: Long = 0): Response
+    suspend fun download(file: RemoteEntry, rangeStart: Long = 0, rangeEnd: Long? = null): Response
 
     fun close()
 }

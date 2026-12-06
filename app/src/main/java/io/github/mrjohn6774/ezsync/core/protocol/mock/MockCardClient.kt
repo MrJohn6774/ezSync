@@ -66,7 +66,7 @@ class MockCardClient : CardClient {
 
     override fun thumbnailUrl(file: RemoteEntry): String? = null
 
-    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response {
+    override suspend fun download(file: RemoteEntry, rangeStart: Long, rangeEnd: Long?): Response {
         check()
         val (_, bytes) = files[file.path.uppercase()] ?: throw CardHttpException(404, file.url)
         return Response.Builder()

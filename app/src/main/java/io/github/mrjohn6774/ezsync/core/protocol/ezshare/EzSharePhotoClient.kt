@@ -89,9 +89,11 @@ class EzSharePhotoClient(
 
     override fun thumbnailUrl(file: RemoteEntry): String? = file.thumbnailUrl
 
-    override suspend fun download(file: RemoteEntry, rangeStart: Long): Response = withContext(Dispatchers.IO) {
+    override suspend fun download(file: RemoteEntry, rangeStart: Long, rangeEnd: Long?): Response = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(file.url).get()
-        if (rangeStart > 0) builder.header("Range", "bytes=$rangeStart-")
+        if (rangeStart > 0 || rangeEnd != null) builder.header("Range", "bytes=$rangeStart-${rangeEnd ?: ""}")
+        // See EzShareDirectoryClient.download: a bounded read is followed by a fresh connection.
+        if (rangeEnd != null) builder.header("Connection", "close")
         val response = http.newCall(builder.build()).await()
         if (!response.isSuccessful) {
             response.close()

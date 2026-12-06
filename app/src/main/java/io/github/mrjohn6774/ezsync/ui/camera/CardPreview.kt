@@ -38,9 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import io.github.mrjohn6774.ezsync.core.model.FileKind
+import io.github.mrjohn6774.ezsync.core.protocol.ThumbnailRotations
 import io.github.mrjohn6774.ezsync.core.sync.TransferProgress
 import io.github.mrjohn6774.ezsync.ui.common.Format
 import io.github.mrjohn6774.ezsync.ui.common.ZoomableImage
@@ -55,6 +55,7 @@ import io.github.mrjohn6774.ezsync.ui.common.ZoomableImage
 fun CardPreview(
     item: RemoteItem,
     progress: TransferProgress?,
+    rotations: ThumbnailRotations,
     onClose: () -> Unit,
     onImport: () -> Unit,
     onOpenInGallery: () -> Unit,
@@ -65,8 +66,8 @@ fun CardPreview(
         if (entry.kind == FileKind.JPEG) {
             var state by remember(entry.path) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
             // Thumbnail first: the full JPEG takes ~15 s at the card's ~1.1 MB/s.
-            if (state !is AsyncImagePainter.State.Success && item.thumbnailUrl != null) {
-                AsyncImage(item.thumbnailUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (state !is AsyncImagePainter.State.Success) {
+                CardThumbnail(item, rotations, ContentScale.Fit, Modifier.fillMaxSize())
             }
             ZoomableImage(entry.url, entry.name, diskCache = false, onState = { state = it })
             when (state) {
