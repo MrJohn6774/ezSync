@@ -203,11 +203,19 @@ class CardConnectionManager(
         withContext(Dispatchers.IO) {
             // Give the tracking callback a moment to report networks after registration.
             withTimeoutOrNull(1500) { networks.wifiNetworks.filter { it.isNotEmpty() }.first() }
-            for (info in networks.candidates(profile.ssid, cardIp).take(4)) {
-                val address = cardIp ?: runCatching { info.network.getByName(profile.host) }.getOrNull() ?: continue
-                if (networks.canReach(info.network, address, profile.port)) {
-                    return@withContext info.network to (info.ssid ?: info.interfaceName() ?: "Wi-Fi")
+            networks.describeAllNetworks().forEach { log.info(TAG, "Visible: $it") }
+            val all = networks.candidates(profile.ssid, cardIp)
+            if (all.isEmpty()) log.warn(TAG, "No Wi-Fi networks visible to the app")
+            for (info in all.take(4)) {
+                val label = "${info.ssid ?: "?"} (${info.interfaceName() ?: "?"}, net ${info.network})"
+                val address = cardIp ?: runCatching { info.network.getByName(profile.host) }.getOrNull()
+                if (address == null) {
+                    log.info(TAG, "Candidate $label: cannot resolve ${profile.host}")
+                    continue
                 }
+                val reach = networks.reach(info.network, address, profile.port)
+                log.info(TAG, "Candidate $label routesToCard=${info.routesTo(address)}: ${reach ?: "reachable"}")
+                if (reach == null) return@withContext info.network to (info.ssid ?: info.interfaceName() ?: "Wi-Fi")
             }
             null
         }
@@ -219,12 +227,19 @@ class CardConnectionManager(
         specifierNetwork.value = SpecifierState.Waiting
         val password = credentials.getPassword(profile.id)
         specifierJob = scope.launch {
-            networks.requestNetwork(profile.ssid, password, profile.bssid).collect { e ->
-                specifierNetwork.value = when (e) {
-                    is SpecifierEvent.Available -> SpecifierState.Up(e.network)
-                    SpecifierEvent.Lost -> SpecifierState.Lost
-                    SpecifierEvent.Unavailable -> SpecifierState.Rejected
+            try {
+                networks.requestNetwork(profile.ssid, password, profile.bssid).collect { e ->
+                    specifierNetwork.value = when (e) {
+                        is SpecifierEvent.Available -> SpecifierState.Up(e.network)
+                        SpecifierEvent.Lost -> SpecifierState.Lost
+                        SpecifierEvent.Unavailable -> SpecifierState.Rejected
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error(TAG, "Wi-Fi connection request failed: ${e.javaClass.simpleName}: ${e.message}")
+                specifierNetwork.value = SpecifierState.Rejected
             }
         }
         val result = withTimeoutOrNull(APPROVAL_TIMEOUT_MS) {

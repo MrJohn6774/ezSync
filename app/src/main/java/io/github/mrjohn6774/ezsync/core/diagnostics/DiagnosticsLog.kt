@@ -1,5 +1,6 @@
 package io.github.mrjohn6774.ezsync.core.diagnostics
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,12 @@ class DiagnosticsLog(private val capacity: Int = 300) {
 
     private fun add(level: Level, tag: String, message: String) {
         val e = Event(System.currentTimeMillis(), level, tag, message.take(500))
+        // Mirror to logcat (never contains passwords; see DiagnosticsReport).
+        when (level) {
+            Level.ERROR -> Log.e("ezSync/$tag", e.message)
+            Level.WARN -> Log.w("ezSync/$tag", e.message)
+            else -> Log.i("ezSync/$tag", e.message)
+        }
         _events.update { (it + e).takeLast(capacity) }
     }
 }

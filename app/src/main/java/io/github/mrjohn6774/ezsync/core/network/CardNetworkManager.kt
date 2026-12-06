@@ -122,7 +122,7 @@ class CardNetworkManager(context: Context) {
      * then any other Wi-Fi network without validated internet.
      */
     fun candidates(ssid: String, cardAddress: InetAddress?): List<WifiNetworkInfo> =
-        _wifiNetworks.value.values.sortedByDescending { info ->
+        (_wifiNetworks.value + untrackedWifiNetworks()).values.sortedByDescending { info ->
             var score = 0
             if (info.ssid != null && info.ssid == ssid) score += 4
             if (cardAddress != null && info.routesTo(cardAddress)) score += 2
@@ -130,14 +130,50 @@ class CardNetworkManager(context: Context) {
             score
         }
 
-    /** Quick TCP reachability check on a specific network. Blocking; call from an IO thread. */
-    fun canReach(network: Network, address: InetAddress, port: Int, timeoutMs: Int = 2500): Boolean =
-        runCatching {
+    /**
+     * Wi-Fi networks that [ConnectivityManager.getAllNetworks] reports but the tracking callback
+     * did not. Some OEM dual-Wi-Fi implementations (e.g. ASUS "VICE_WIFI" on a second interface)
+     * are not delivered to app network callbacks.
+     */
+    @Suppress("DEPRECATION")
+    fun untrackedWifiNetworks(): Map<Network, WifiNetworkInfo> {
+        val tracked = _wifiNetworks.value.keys
+        return cm.allNetworks.filter { it !in tracked }.mapNotNull { n ->
+            val caps = cm.getNetworkCapabilities(n) ?: return@mapNotNull null
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return@mapNotNull null
+            val wifi = caps.transportInfo as? WifiInfo
+            n to WifiNetworkInfo(
+                network = n,
+                ssid = wifi?.ssid?.let(::unquote)?.takeUnless { it == UNKNOWN_SSID },
+                bssid = null,
+                linkProperties = cm.getLinkProperties(n),
+                validatedInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            )
+        }.toMap()
+    }
+
+    /** Every network the app can see, for diagnostics. */
+    @Suppress("DEPRECATION")
+    fun describeAllNetworks(): List<String> = cm.allNetworks.map { n ->
+        val caps = cm.getNetworkCapabilities(n)
+        val lp = cm.getLinkProperties(n)
+        "net $n iface=${lp?.interfaceName} addrs=${lp?.linkAddresses?.joinToString()} wifi=${caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)} " +
+            "info=${caps?.transportInfo?.javaClass?.simpleName} tracked=${n in _wifiNetworks.value}"
+    }
+
+    /**
+     * Quick TCP reachability check on a specific network. Returns null when reachable, otherwise
+     * the failure reason. Blocking; call from an IO thread.
+     */
+    fun reach(network: Network, address: InetAddress, port: Int, timeoutMs: Int = 2500): String? =
+        try {
             network.socketFactory.createSocket().use { s: Socket ->
                 s.connect(InetSocketAddress(address, port), timeoutMs)
-                true
             }
-        }.getOrDefault(false)
+            null
+        } catch (e: Exception) {
+            "${e.javaClass.simpleName}: ${e.message}"
+        }
 
     /**
      * Assisted connection (FR-01) via [WifiNetworkSpecifier]. Android shows its own approval
@@ -158,7 +194,14 @@ class CardNetworkManager(context: Context) {
             override fun onLost(network: Network) { trySend(SpecifierEvent.Lost) }
             override fun onUnavailable() { trySend(SpecifierEvent.Unavailable) }
         }
-        cm.requestNetwork(request, callback)
+        try {
+            cm.requestNetwork(request, callback)
+        } catch (e: RuntimeException) {
+            // SecurityException (missing permission) or the per-app request limit: report it as a
+            // failed request instead of crashing the collector's scope.
+            close(e)
+            return@callbackFlow
+        }
         awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
     }
 

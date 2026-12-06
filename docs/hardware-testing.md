@@ -26,6 +26,7 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 | — | Manual import of `_CYH5716.JPG` (18.2 MB) into MediaStore | **Passed.** SHA-256 identical to a direct card download. Stored in `Pictures/ezSync/Nikon-D810/2026-12-06/`, `is_pending=0`, and visible in the in-app gallery. |
 | — | Start/stop auto-sync: foreground service, notification, wake lock released on stop | **Passed** |
 | — | Live screen shows the latest import with EXIF (shutter, aperture, ISO, focal length, EV) | **Passed** |
+| — | Connect and import over the phone's **secondary** Wi-Fi (ASUS dual Wi-Fi, `wlan1`) while the primary stays on home Wi-Fi | **Passed** (after fix, see below). `_CYH5714.JPG` imported over `wlan1`; home Wi-Fi on `wlan0` stayed connected. |
 | 1 | Single-shot JPEG capture | Not yet performed |
 | 2 | RAW + JPEG capture | Not yet performed |
 | 3 | JPEG-only automatic synchronization | Not yet performed |
@@ -46,6 +47,14 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
 
 * **Bug found and fixed.** Reading a listing from a ViewModel threw
   `NetworkOnMainThreadException` (fixed in `fix: run card HTTP reads on the IO dispatcher`).
+* **Bug found and fixed: dual Wi-Fi.** With the card on the secondary Wi-Fi, Connect crashed.
+  The app picked a network as soon as the *first* Wi-Fi network was reported (home Wi-Fi), before
+  the secondary one arrived. With nothing reachable, it fell back to a `WifiNetworkSpecifier`
+  request, which crashed (`CHANGE_NETWORK_STATE` was not declared). Even with the permission, that
+  request drops **both** Wi-Fi links and joins the card on the primary radio, because this phone does
+  not support Android's local-only STA+STA. Fixed by also enumerating `getAllNetworks()`. The
+  secondary link shows up as a separate Wi-Fi `Network` (`VICE_WIFI`, `wlan1`) with no `WifiInfo`,
+  so no SSID is available. It is matched by its route to the card address and a TCP check.
 * **Camera clock vs MediaStore "date taken".** The D810 writes `DateTimeOriginal` with no
   time-zone offset. When an item is published, MediaProvider re-scans it and guesses the offset
   from the file's modification time, which replaces the `DATE_TAKEN` value ezSync set. During this
