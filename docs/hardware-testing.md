@@ -82,6 +82,11 @@ the main Wi-Fi on the card. The app binds to the card's `Network` object regardl
   in the viewer left the pager pointing past the end of the list. The viewer then returned
   without drawing anything, so the pager never re-measured and the screen stayed blank. The page
   is now clamped, and the viewer closes if no photos are left.
+* **Photos deleted in the camera.** The card's listing reflects deletions made in the camera
+  straight away (`_CYH5722` and `_CYH5726`, RAW + JPEG, were gone on the next listing). The Camera
+  page did not re-list during auto-sync, so they stayed visible. It now uses each auto-sync scan's
+  listing. `_CYH5722.JPG` and `_CYH5726.JPG` had been imported, so they now show with a phone
+  badge ("on phone only") and open in the Gallery. Their NEFs, never imported, are gone.
 * **Bug found and fixed: Gallery crash after a delete.** Deleting the oldest of six photos in the
   viewer crashed the app (`IndexOutOfBoundsException`, index 5 of length 5, in the pager's key
   lookup). The page count and keys read different copies of the list for a frame. Both now read
