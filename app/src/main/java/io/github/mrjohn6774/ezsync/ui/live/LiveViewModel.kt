@@ -2,6 +2,7 @@ package io.github.mrjohn6774.ezsync.ui.live
 
 import android.widget.Toast
 import io.github.mrjohn6774.ezsync.core.sync.AutoSyncStart
+import io.github.mrjohn6774.ezsync.core.sync.CardContents
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mrjohn6774.ezsync.AppContainer
@@ -21,6 +22,8 @@ import kotlinx.coroutines.launch
 
 data class LiveUiState(
     val recent: List<ImportedFile> = emptyList(),
+    /** Ids of [recent] photos deleted in the camera: only the phone has them. */
+    val phoneOnly: Set<String> = emptySet(),
     val connection: ConnectionState = ConnectionState.Disconnected,
     val engine: EngineStatus = EngineStatus(),
     val progress: TransferProgress? = null,
@@ -30,14 +33,20 @@ data class LiveUiState(
 )
 
 class LiveViewModel(private val c: AppContainer) : ViewModel() {
+    private val recent = combine(c.db.importedFiles().observeRecentJpegs(30), c.cardContents.folders) { rows, folders ->
+        rows.map { it.file } to rows.filter { r ->
+            r.remotePath != null && CardContents.isGone(folders, r.file.cardProfileId, r.remotePath)
+        }.mapTo(HashSet()) { it.file.id }
+    }
+
     val state: StateFlow<LiveUiState> = combine(
-        c.db.importedFiles().observeRecentJpegs(30),
+        recent,
         combine(c.connection.state, c.engine.status, c.processor.progress) { a, b, p -> Triple(a, b, p) },
         c.db.tasks().observePendingCount(),
         c.settings.settings,
         c.activeProfile,
-    ) { recent, (conn, engine, progress), pending, settings, profile ->
-        LiveUiState(recent, conn, engine, progress, pending, settings, profile?.displayName)
+    ) { (files, phoneOnly), (conn, engine, progress), pending, settings, profile ->
+        LiveUiState(files, phoneOnly, conn, engine, progress, pending, settings, profile?.displayName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LiveUiState())
 
     val newImports: SharedFlow<ImportedFile> = c.engine.imports

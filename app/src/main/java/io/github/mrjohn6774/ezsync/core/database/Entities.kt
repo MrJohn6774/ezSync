@@ -80,6 +80,12 @@ data class ImportedFile(
     val localDeleted: Boolean = false,
 )
 
+/** An imported file with the card path it came from (null for files with no card record). */
+data class ImportedWithPath(
+    @Embedded val file: ImportedFile,
+    val remotePath: String?,
+)
+
 /** An imported file with the card location it came from. */
 data class ImportedWithSource(
     @Embedded val file: ImportedFile,

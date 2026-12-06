@@ -9,6 +9,7 @@ import io.github.mrjohn6774.ezsync.core.network.CardNetworkManager
 import io.github.mrjohn6774.ezsync.core.settings.CredentialStore
 import io.github.mrjohn6774.ezsync.core.settings.SettingsRepository
 import io.github.mrjohn6774.ezsync.core.storage.MediaStorePublisher
+import io.github.mrjohn6774.ezsync.core.sync.CardContents
 import io.github.mrjohn6774.ezsync.core.sync.SyncEngine
 import io.github.mrjohn6774.ezsync.core.sync.TransferProcessor
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class AppContainer(val app: Application) {
     val publisher = MediaStorePublisher(app)
     val processor = TransferProcessor(app, db, publisher, log)
     val engine = SyncEngine(connection, processor, db, settings, log, scope)
+    val cardContents = CardContents()
 
     /** The selected profile (falls back to the first one). */
     val activeProfile: Flow<CardProfile?> =
@@ -39,6 +41,7 @@ class AppContainer(val app: Application) {
         }
 
     init {
+        scope.launch { engine.listings.collect { cardContents.record(it.profileId, it.path, it.entries) } }
         scope.launch(Dispatchers.IO) {
             processor.recoverInterrupted()
             db.sessions().closeOpenSessions(System.currentTimeMillis())

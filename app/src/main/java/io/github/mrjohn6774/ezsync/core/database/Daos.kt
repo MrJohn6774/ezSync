@@ -54,8 +54,13 @@ interface ImportedFileDao {
     @Query("SELECT * FROM imported_file WHERE localDeleted = 0 ORDER BY COALESCE(capturedAt, importedAt) DESC, importedAt DESC")
     fun observeAll(): Flow<List<ImportedFile>>
 
-    @Query("SELECT * FROM imported_file WHERE localDeleted = 0 AND mimeType = 'image/jpeg' ORDER BY importedAt DESC LIMIT :limit")
-    fun observeRecentJpegs(limit: Int): Flow<List<ImportedFile>>
+    @Query(
+        """SELECT imported_file.*, remote_file.remotePath AS remotePath
+        FROM imported_file LEFT JOIN remote_file ON remote_file.id = imported_file.remoteFileId
+        WHERE imported_file.localDeleted = 0 AND imported_file.mimeType = 'image/jpeg'
+        ORDER BY imported_file.importedAt DESC LIMIT :limit""",
+    )
+    fun observeRecentJpegs(limit: Int): Flow<List<ImportedWithPath>>
 
     @Query("SELECT remoteIdentity FROM imported_file WHERE cardProfileId = :profileId")
     fun observeIdentities(profileId: String): Flow<List<String>>

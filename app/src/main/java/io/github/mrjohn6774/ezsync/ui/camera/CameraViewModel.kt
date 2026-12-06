@@ -221,6 +221,7 @@ class CameraViewModel(private val c: AppContainer) : ViewModel() {
             try {
                 val requested = path.value
                 val l = card.client.listDirectory(requested?.ifEmpty { null })
+                c.cardContents.record(card.profile.id, requested.orEmpty(), l.entries)
                 if (requested == path.value) setListing(Listed(requested, l.entries)) // ignore a reply for a folder we left
                 c.log.info("Browse", "Listed '${l.path}': ${l.entries.size} entries")
                 l.parseWarnings.forEach { c.log.warn("Parser", it) }

@@ -43,7 +43,7 @@ enum class EnginePhase(val label: String) {
 }
 
 /** A folder as the engine just listed it (files and subfolders). */
-data class FolderListing(val path: String, val entries: List<RemoteEntry>)
+data class FolderListing(val profileId: String, val path: String, val entries: List<RemoteEntry>)
 
 data class EngineStatus(
     val running: Boolean = false,
@@ -232,7 +232,7 @@ class SyncEngine(
         for (folder in toList) {
             val listing = card.client.listDirectory(folder)
             listing.parseWarnings.forEach { log.warn("Parser", "$folder: $it") }
-            _listings.tryEmit(FolderListing(folder, listing.entries))
+            _listings.tryEmit(FolderListing(profile.id, folder, listing.entries))
             entries += listing.entries.filterNot { it.isDirectory }
         }
         val now = System.currentTimeMillis()

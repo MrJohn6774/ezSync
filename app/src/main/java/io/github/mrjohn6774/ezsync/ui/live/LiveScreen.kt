@@ -69,6 +69,7 @@ import io.github.mrjohn6774.ezsync.core.network.ConnectionState
 import io.github.mrjohn6774.ezsync.core.storage.ExifSummary
 import io.github.mrjohn6774.ezsync.core.storage.Histogram
 import io.github.mrjohn6774.ezsync.ui.common.Format
+import io.github.mrjohn6774.ezsync.ui.common.PhoneOnlyBadge
 import io.github.mrjohn6774.ezsync.ui.common.StatusPill
 import io.github.mrjohn6774.ezsync.ui.common.ZoomableImage
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +126,8 @@ fun LiveScreen(vm: LiveViewModel) {
                 val f = s.recent[page]
                 ZoomableImage(
                     model = f.localUri.toUri(),
-                    contentDescription = "${f.originalFilename}, captured ${Format.dateTime(f.capturedAt)}",
+                    contentDescription = "${f.originalFilename}, captured ${Format.dateTime(f.capturedAt)}" +
+                        if (f.id in s.phoneOnly) ", on phone only, deleted from camera" else "",
                     onZoomChanged = { if (page == pager.currentPage) zoomed = it },
                 )
             }
@@ -180,6 +182,14 @@ fun LiveScreen(vm: LiveViewModel) {
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
                 .padding(top = 24.dp, bottom = 8.dp),
         ) {
+            // Only local-only copies get a marker; photos still on the card need none.
+            if (current != null && current.id in s.phoneOnly) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PhoneOnlyBadge(size = 18.dp, description = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("On phone only · deleted from camera", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+            }
             if (showInfo && current != null) {
                 val exif by produceState<ExifSummary?>(null, current.localUri) {
                     value = withContext(Dispatchers.IO) { ExifSummary.read(context, current.localUri.toUri()) }
@@ -193,13 +203,18 @@ fun LiveScreen(vm: LiveViewModel) {
             if (s.recent.size > 1) {
                 LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(s.recent, key = { _, f -> f.id }) { i, f ->
-                        AsyncImage(
-                            model = f.localUri.toUri(), contentDescription = "Show ${f.originalFilename}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(56.dp).clip(MaterialTheme.shapes.extraSmall)
-                                .then(if (i == pager.currentPage) Modifier.border(2.dp, Color.White, MaterialTheme.shapes.extraSmall) else Modifier)
-                                .clickable { scope.launch { pager.animateScrollToPage(i) } },
-                        )
+                        val phoneOnly = f.id in s.phoneOnly
+                        Box {
+                            AsyncImage(
+                                model = f.localUri.toUri(),
+                                contentDescription = "Show ${f.originalFilename}" + if (phoneOnly) ", on phone only, deleted from camera" else "",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(56.dp).clip(MaterialTheme.shapes.extraSmall)
+                                    .then(if (i == pager.currentPage) Modifier.border(2.dp, Color.White, MaterialTheme.shapes.extraSmall) else Modifier)
+                                    .clickable { scope.launch { pager.animateScrollToPage(i) } },
+                            )
+                            if (phoneOnly) PhoneOnlyBadge(Modifier.align(Alignment.TopEnd).padding(2.dp), size = 16.dp, description = null)
+                        }
                     }
                 }
             }

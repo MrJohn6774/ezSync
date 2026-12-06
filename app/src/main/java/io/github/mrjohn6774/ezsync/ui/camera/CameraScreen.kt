@@ -91,7 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mrjohn6774.ezsync.core.protocol.ThumbnailRotations
 import coil3.compose.AsyncImage
 import androidx.core.net.toUri
-import androidx.compose.material.icons.filled.PhoneAndroid
+import io.github.mrjohn6774.ezsync.ui.common.PhoneOnlyBadge
 import io.github.mrjohn6774.ezsync.core.model.FileKind
 import io.github.mrjohn6774.ezsync.core.model.InitialPolicy
 import io.github.mrjohn6774.ezsync.core.network.ConnectionState
@@ -436,8 +436,7 @@ private fun StatusBadge(status: RemoteStatus, modifier: Modifier = Modifier) {
         // Grey, hollow tick: it was imported, but the phone no longer has it.
         RemoteStatus.DELETED_LOCALLY -> Icon(Icons.Outlined.CheckCircle, "Deleted from phone", modifier.size(20.dp).background(Color.White, CircleShape), tint = Color.Gray)
         // Not a tick: the photo is no longer in sync with the camera, only the phone has it.
-        RemoteStatus.ON_PHONE_ONLY -> Icon(Icons.Default.PhoneAndroid, "On phone only, deleted from camera",
-            modifier.size(20.dp).background(Color.White, CircleShape).padding(2.dp), tint = StatusColors.phoneOnly)
+        RemoteStatus.ON_PHONE_ONLY -> PhoneOnlyBadge(modifier)
         RemoteStatus.NONE -> Unit
     }
 }
