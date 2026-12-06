@@ -103,6 +103,53 @@ class EzShareClientIntegrationTest {
         assertTrue(url.endsWith("/thumbnail?fname=_CYH5714.JPG&fdir=102ND810&ftype=0"))
     }
 
+    private fun emptyGallery() = MockResponse.Builder().code(200).addHeader("Content-Type", "text/html;")
+        .body("<html><body>No photos</body></html>").build()
+
+    @Test fun `an empty card's gallery leaves thumbnails undecided until photos appear`() = runTest {
+        var cardEmpty = true
+        card.listingOverride = { url ->
+            when {
+                "/photo" in url && cardEmpty -> emptyGallery()
+                else -> null
+            }
+        }
+        val client = EzShareDirectoryClient(http(), base())
+        val probe = client.probe()
+        assertFalse(probe.capabilities.thumbnails)
+        assertTrue(probe.notes.any { "unknown" in it })
+
+        client.listDirectory(null) // root has no photos: no need to look again
+        assertEquals(1, card.requests.count { it.startsWith("/photo") })
+
+        cardEmpty = false // the user takes a shot; the gallery now links thumbnails
+        val entry = client.listDirectory("DCIM/102ND810").entries.first { it.name == "_CYH5714.JPG" }
+        assertTrue(client.getCapabilities().thumbnails)
+        assertTrue(client.thumbnailUrl(entry)!!.contains("/thumbnail?"))
+
+        client.listDirectory("DCIM/102ND810") // decided: no more gallery requests
+        assertEquals(2, card.requests.count { it.startsWith("/photo") })
+    }
+
+    @Test fun `a gallery without thumbnail links once there are photos means no thumbnails`() = runTest {
+        card.listingOverride = { url -> if ("/photo" in url) emptyGallery() else null }
+        val client = EzShareDirectoryClient(http(), base())
+        client.probe()
+        val entry = client.listDirectory("DCIM/102ND810").entries.first { it.name == "_CYH5714.JPG" }
+        assertFalse(client.getCapabilities().thumbnails)
+        assertEquals(null, client.thumbnailUrl(entry))
+        client.listDirectory("DCIM/102ND810")
+        assertEquals(2, card.requests.count { it.startsWith("/photo") })
+    }
+
+    @Test fun `no gallery page means no thumbnails, decided at once`() = runTest {
+        card.listingOverride = { url -> if ("/photo" in url) MockResponse.Builder().code(404).build() else null }
+        val client = EzShareDirectoryClient(http(), base())
+        assertFalse(client.probe().capabilities.thumbnails)
+        client.listDirectory("DCIM/102ND810")
+        assertEquals(1, card.requests.count { it.startsWith("/photo") })
+    }
+
     @Test fun `unreachable server raises IOException from detection`() = runTest {
         val dead = base()
         card.shutdown()
